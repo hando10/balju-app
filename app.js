@@ -191,7 +191,7 @@
     $('companyTitle').textContent = c.name;
     $('orderRows').innerHTML = c.rows.map((r) => `
       <tr data-id="${r.id}" class="${r.id === editingRowId ? 'editing' : ''}">
-        <td class="nowrap">${esc(formatDate(r.date))}${r.time ? ` <span class="time">${esc(r.time)}</span>` : ''}</td>
+        <td class="nowrap">${esc(formatDate(r.date))}${rowTime(r) ? ` <span class="time">${esc(rowTime(r))}</span>` : ''}</td>
         <td class="nowrap">${esc(r.orderer)}</td>
         <td>${esc(r.item)}</td>
         <td>${esc(r.color)}</td>
@@ -203,10 +203,11 @@
     $('exportBtn').disabled = $('pngBtn').disabled = c.rows.length === 0;
   }
 
-  // 발주 버튼을 누른 한국 시각 (예: 14:30)
-  function nowTimeKST() {
-    return new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Seoul', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date());
+  // 발주 버튼을 누른 한국 시각 (예: 14:30:05)
+  function timeKST(ms) {
+    return new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Seoul', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false }).format(new Date(ms));
   }
+  const rowTime = (r) => (r.createdAt ? timeKST(r.createdAt) : (r.time || ''));
 
   // 일자 칸은 휴대폰 언어 설정과 상관없이 연.월.일로 보여줘요
   function syncDateText() {
@@ -416,7 +417,7 @@
       toast('수정했어요');
     } else {
       const c = resolveCompany();
-      c.rows.push({ id: uid(), ...data, time: nowTimeKST(), createdAt: Date.now() });
+      c.rows.push({ id: uid(), ...data, createdAt: Date.now() });
       c.updatedAt = Date.now();
       persist();
       resetForm(false);
@@ -455,11 +456,11 @@
           <div class="sub">발주 내역 ${c.rows.length}건<br>출력일 ${esc(formatDate(todayKST()))}</div>
         </div>
         <table class="pdf-table">
-          <colgroup><col style="width:21%"><col style="width:11%"><col style="width:16%"><col style="width:14%"><col style="width:12%"><col style="width:26%"></colgroup>
+          <colgroup><col style="width:24%"><col style="width:11%"><col style="width:15%"><col style="width:13%"><col style="width:12%"><col style="width:25%"></colgroup>
           <thead><tr><th>일자</th><th>발주자</th><th>품목</th><th>색상</th><th>수량</th><th>비고</th></tr></thead>
           <tbody>${rows.map((r) => `
             <tr>
-              <td style="white-space:nowrap">${esc(formatDate(r.date))}${r.time ? ' ' + esc(r.time) : ''}</td><td>${esc(r.orderer)}</td><td>${esc(r.item)}</td>
+              <td style="white-space:nowrap">${esc(formatDate(r.date))}${rowTime(r) ? ' ' + esc(rowTime(r)) : ''}</td><td>${esc(r.orderer)}</td><td>${esc(r.item)}</td>
               <td>${esc(r.color)}</td><td>${esc(r.qty)} ${esc(r.unit)}</td><td class="memo">${esc(r.memo)}</td>
             </tr>`).join('')}
           </tbody>
