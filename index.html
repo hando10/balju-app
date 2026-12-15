@@ -15,19 +15,90 @@
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <!-- 첫 화면: 상호 목록 -->
-  <section id="home" class="screen">
+  <!-- 첫 화면: 새 발주 입력 -->
+  <section id="entry" class="screen tab-screen">
     <header class="topbar">
-      <h1>발주 관리</h1>
+      <h1>새 발주 입력</h1>
+    </header>
+    <main class="content">
+      <div id="entryFormHost">
+        <form id="orderForm" class="card form" autocomplete="off" novalidate>
+          <div class="form-head">
+            <h2 id="formTitle">새 발주 입력</h2>
+          </div>
+
+          <div class="field" id="companyField">
+            <span>상호</span>
+            <select id="fCompany"></select>
+            <input type="text" id="fCompanyNew" class="hidden" placeholder="새 상호를 입력하세요" maxlength="40">
+          </div>
+
+          <label class="field">
+            <span>일자</span>
+            <input type="date" id="fDate" required>
+          </label>
+
+          <label class="field">
+            <span>발주자</span>
+            <select id="fOrderer" required></select>
+          </label>
+
+          <div class="field">
+            <span>품목</span>
+            <select id="fItem" required></select>
+            <input type="text" id="fItemEtc" class="hidden" placeholder="품목을 직접 입력하세요" maxlength="50">
+          </div>
+
+          <div class="field">
+            <span>색상</span>
+            <select id="fColor" required></select>
+            <input type="text" id="fColorEtc" class="hidden" placeholder="색상을 직접 입력하세요" maxlength="50">
+          </div>
+
+          <div class="field">
+            <span>수량</span>
+            <div class="qty-row">
+              <input type="number" id="fQty" inputmode="numeric" pattern="[0-9]*" min="1" step="1" placeholder="0" required>
+              <div class="segmented" id="fUnit"></div>
+            </div>
+          </div>
+
+          <label class="field">
+            <span>비고 <em id="memoCount">0/200</em></span>
+            <textarea id="fMemo" rows="2" maxlength="200" placeholder="메모 (선택)"></textarea>
+          </label>
+
+          <p id="formError" class="form-error hidden"></p>
+
+          <div id="addActions">
+            <button type="submit" class="btn primary full big">발주</button>
+          </div>
+          <div id="editActions" class="edit-actions hidden">
+            <button type="button" id="deleteRowBtn" class="btn danger">삭제</button>
+            <button type="button" id="cancelEditBtn" class="btn">취소</button>
+            <button type="submit" class="btn primary">수정 저장</button>
+          </div>
+        </form>
+      </div>
+    </main>
+  </section>
+
+  <!-- 상호 목록 -->
+  <section id="companies" class="screen tab-screen hidden">
+    <header class="topbar">
+      <h1>상호 목록</h1>
     </header>
     <main class="content">
       <ul id="companyList" class="company-list"></ul>
-      <p id="emptyHome" class="empty">아직 상호가 없어요.<br>아래 버튼으로 새 상호를 추가하세요.</p>
+      <p id="emptyHome" class="empty">아직 상호가 없어요.<br>새 발주를 입력하면 상호가 자동으로 생겨요.</p>
     </main>
-    <footer class="bottom-bar">
-      <button id="addCompanyBtn" class="btn primary full">+ 새 상호 추가</button>
-    </footer>
   </section>
+
+  <!-- 아래 탭 -->
+  <nav id="tabBar" class="tab-bar">
+    <button type="button" data-tab="entry" class="on"><span class="tab-ico">✎</span>발주 입력</button>
+    <button type="button" data-tab="companies"><span class="tab-ico">☰</span>상호 목록</button>
+  </nav>
 
   <!-- 상호 상세 화면 -->
   <section id="detail" class="screen hidden">
@@ -38,57 +109,7 @@
     </header>
 
     <main class="content">
-      <form id="orderForm" class="card form" autocomplete="off" novalidate>
-        <div class="form-head">
-          <h2 id="formTitle">새 발주 입력</h2>
-        </div>
-
-        <label class="field">
-          <span>일자</span>
-          <input type="date" id="fDate" required>
-        </label>
-
-        <label class="field">
-          <span>발주자</span>
-          <select id="fOrderer" required></select>
-        </label>
-
-        <div class="field">
-          <span>품목</span>
-          <select id="fItem" required></select>
-          <input type="text" id="fItemEtc" class="hidden" placeholder="품목을 직접 입력하세요" maxlength="50">
-        </div>
-
-        <div class="field">
-          <span>색상</span>
-          <select id="fColor" required></select>
-          <input type="text" id="fColorEtc" class="hidden" placeholder="색상을 직접 입력하세요" maxlength="50">
-        </div>
-
-        <div class="field">
-          <span>수량</span>
-          <div class="qty-row">
-            <input type="number" id="fQty" inputmode="numeric" pattern="[0-9]*" min="1" step="1" placeholder="0" required>
-            <div class="segmented" id="fUnit"></div>
-          </div>
-        </div>
-
-        <label class="field">
-          <span>비고 <em id="memoCount">0/200</em></span>
-          <textarea id="fMemo" rows="2" maxlength="200" placeholder="메모 (선택)"></textarea>
-        </label>
-
-        <p id="formError" class="form-error hidden"></p>
-
-        <div id="addActions">
-          <button type="submit" class="btn primary full big">발주</button>
-        </div>
-        <div id="editActions" class="edit-actions hidden">
-          <button type="button" id="deleteRowBtn" class="btn danger">삭제</button>
-          <button type="button" id="cancelEditBtn" class="btn">취소</button>
-          <button type="submit" class="btn primary">수정 저장</button>
-        </div>
-      </form>
+      <div id="detailFormHost"></div>
       <h2 class="section-title"><span>발주 내역 <span id="rowCount"></span></span> <small>줄을 누르면 수정/삭제</small></h2>
       <div class="table-wrap">
         <table class="order-table">
@@ -99,7 +120,6 @@
         </table>
         <p id="emptyRows" class="empty small">아직 발주 내역이 없어요.</p>
       </div>
-
     </main>
 
     <footer class="bottom-bar">

@@ -89,25 +89,52 @@
     modal({ title, input: { value, placeholder }, buttons: [{ label: '취소', value: null }, { label: '확인', cls: 'primary', value: 'input' }] });
 
   /* ---------- 화면 전환 ---------- */
-  function showHome() {
+  const NEW_COMPANY = '__new__';
+  let tab = 'entry';
+
+  function hideAll() {
+    ['entry', 'companies', 'detail'].forEach((id) => $(id).classList.add('hidden'));
+  }
+
+  // 아래 탭: 발주 입력 / 상호 목록
+  function showTab(name) {
+    tab = name;
     currentId = null;
-    $('detail').classList.add('hidden');
-    $('home').classList.remove('hidden');
-    renderHome();
+    hideAll();
+    $(name).classList.remove('hidden');
+    $('tabBar').classList.remove('hidden');
+    $('tabBar').querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.tab === name));
+    if (name === 'entry') {
+      $('entryFormHost').appendChild($('orderForm'));
+      $('orderForm').classList.remove('hidden');
+      if (editingRowId) resetForm(false);
+      fillCompanySelect();
+    } else {
+      renderCompanies();
+    }
     window.scrollTo(0, 0);
   }
 
+  $('tabBar').addEventListener('click', (e) => {
+    const b = e.target.closest('button[data-tab]');
+    if (b) showTab(b.dataset.tab);
+  });
+
   function showDetail(id) {
     currentId = id;
-    $('home').classList.add('hidden');
+    hideAll();
+    $('tabBar').classList.add('hidden');
     $('detail').classList.remove('hidden');
-    resetForm(true);
+    // 상세 화면에서는 줄을 눌렀을 때만 수정 칸이 보여요
+    $('detailFormHost').appendChild($('orderForm'));
+    resetForm(false);
+    $('orderForm').classList.add('hidden');
     renderDetail();
     window.scrollTo(0, 0);
   }
 
-  /* ---------- 첫 화면: 상호 목록 ---------- */
-  function renderHome() {
+  /* ---------- 상호 목록 ---------- */
+  function renderCompanies() {
     const list = $('companyList');
     const items = [...db.companies].sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
     list.innerHTML = items.map((c) => `
@@ -124,23 +151,43 @@
     if (li) showDetail(li.dataset.id);
   });
 
-  $('addCompanyBtn').addEventListener('click', async () => {
-    const name = await promptBox('새 상호 추가', '', '상호를 입력하세요');
-    if (!name) return;
-    if (db.companies.some((c) => c.name === name)) {
-      toast('이미 같은 이름의 상호가 있어요');
-      return;
-    }
-    const c = { id: uid(), name, rows: [], createdAt: Date.now(), updatedAt: Date.now() };
-    db.companies.push(c);
-    persist();
-    showDetail(c.id);
+  /* ---------- 상호 선택 칸 ---------- */
+  function fillCompanySelect(selectId) {
+    const sel = $('fCompany');
+    const prev = selectId || sel.value;
+    const items = [...db.companies].sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+    sel.innerHTML = `<option value="" disabled>상호 선택</option>` +
+      items.map((c) => `<option value="${c.id}">${esc(c.name)}</option>`).join('') +
+      `<option value="${NEW_COMPANY}">+ 새 상호 직접 입력</option>`;
+    if (prev && (prev === NEW_COMPANY || items.some((c) => c.id === prev))) sel.value = prev;
+    else sel.value = items.length ? '' : NEW_COMPANY; // 상호가 하나도 없으면 바로 입력 칸
+    toggleCompanyNew();
+  }
+  function toggleCompanyNew() {
+    $('fCompanyNew').classList.toggle('hidden', $('fCompany').value !== NEW_COMPANY);
+  }
+  $('fCompany').addEventListener('change', () => {
+    toggleCompanyNew();
+    if ($('fCompany').value === NEW_COMPANY) $('fCompanyNew').focus();
   });
+
+  // 선택/입력한 상호를 찾고, 새 이름이면 만들어요
+  function resolveCompany() {
+    const v = $('fCompany').value;
+    if (v && v !== NEW_COMPANY) return db.companies.find((c) => c.id === v);
+    const name = $('fCompanyNew').value.trim();
+    let c = db.companies.find((x) => x.name === name);
+    if (!c) {
+      c = { id: uid(), name, rows: [], createdAt: Date.now(), updatedAt: Date.now() };
+      db.companies.push(c);
+    }
+    return c;
+  }
 
   /* ---------- 상호 화면 ---------- */
   function renderDetail() {
     const c = current();
-    if (!c) return showHome();
+    if (!c) return showTab('companies');
     $('companyTitle').textContent = c.name;
     $('orderRows').innerHTML = c.rows.map((r) => `
       <tr data-id="${r.id}" class="${r.id === editingRowId ? 'editing' : ''}">
@@ -161,7 +208,7 @@
     return (d || '').replace(/-/g, '.');
   }
 
-  $('backBtn').addEventListener('click', showHome);
+  $('backBtn').addEventListener('click', () => showTab('companies'));
 
   $('companyMenuBtn').addEventListener('click', async () => {
     const c = current();
@@ -177,13 +224,13 @@
       const name = await promptBox('상호 이름 바꾸기', c.name);
       if (!name || name === c.name) return;
       if (db.companies.some((x) => x.name === name)) return toast('이미 같은 이름의 상호가 있어요');
-      c.name = name; c.updatedAt = Date.now(); persist(); renderDetail();
+      c.name = name; c.updatedAt = Date.now(); persist(); renderDetail(); fillCompanySelect();
       toast('이름을 바꿨어요');
     } else if (choice === 'delete') {
       const ok = await confirmBox('상호 삭제', `"${c.name}"과(와) 발주 내역 ${c.rows.length}건이 모두 지워져요.\n되돌릴 수 없어요.`, '삭제', 'danger');
       if (!ok) return;
       db.companies = db.companies.filter((x) => x.id !== c.id);
-      persist(); showHome(); toast('삭제했어요');
+      persist(); showTab('companies'); toast('삭제했어요');
     }
   });
 
@@ -257,6 +304,10 @@
     const qtyStr = $('fQty').value.trim();
     const memo = $('fMemo').value.slice(0, 200);
 
+    if (!editingRowId) {
+      if (!$('fCompany').value) return showError('상호를 고르세요');
+      if ($('fCompany').value === NEW_COMPANY && !$('fCompanyNew').value.trim()) return showError('새 상호를 입력하세요');
+    }
     if (!date) return showError('일자를 입력하세요');
     if (!orderer) return showError('발주자를 고르세요');
     if (!itemSel) return showError('품목을 고르세요');
@@ -274,7 +325,8 @@
     const keepOrderer = $('fOrderer').value;
     editingRowId = null;
     $('orderForm').classList.remove('editing');
-    $('formTitle').textContent = '새 발주 입력';
+    $('formTitle').parentElement.classList.add('hidden');
+    $('companyField').classList.remove('hidden');
     $('addActions').classList.remove('hidden');
     $('editActions').classList.add('hidden');
     $('fDate').value = full || !keepDate ? todayKST() : keepDate;
@@ -294,6 +346,9 @@
     editingRowId = r.id;
     $('orderForm').classList.add('editing');
     $('formTitle').textContent = '발주 내역 수정';
+    $('formTitle').parentElement.classList.remove('hidden');
+    $('companyField').classList.add('hidden');
+    $('orderForm').classList.remove('hidden');
     $('addActions').classList.add('hidden');
     $('editActions').classList.remove('hidden');
     $('fDate').value = r.date;
@@ -328,23 +383,34 @@
     e.preventDefault();
     const data = readForm();
     if (!data) return;
-    const c = current();
     if (editingRowId) {
+      const c = current();
       const r = c.rows.find((x) => x.id === editingRowId);
       Object.assign(r, data);
+      c.updatedAt = Date.now();
+      persist();
+      closeDetailEdit();
       toast('수정했어요');
-      resetForm(false);
     } else {
+      const c = resolveCompany();
       c.rows.push({ id: uid(), ...data });
-      toast('발주 내역에 추가했어요');
+      c.updatedAt = Date.now();
+      persist();
       resetForm(false);
+      fillCompanySelect(c.id); // 같은 상호로 이어서 입력할 수 있게 남겨둬요
+      $('fCompanyNew').value = '';
+      toast(`"${c.name}"에 발주했어요 (총 ${c.rows.length}건)`);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
     }
-    c.updatedAt = Date.now();
-    persist();
-    renderDetail();
   });
 
-  $('cancelEditBtn').addEventListener('click', () => { resetForm(false); renderDetail(); });
+  function closeDetailEdit() {
+    resetForm(false);
+    $('orderForm').classList.add('hidden');
+    renderDetail();
+  }
+
+  $('cancelEditBtn').addEventListener('click', closeDetailEdit);
 
   $('deleteRowBtn').addEventListener('click', async () => {
     const ok = await confirmBox('이 줄을 삭제할까요?', '삭제한 내역은 되돌릴 수 없어요.', '삭제', 'danger');
@@ -353,8 +419,7 @@
     c.rows = c.rows.filter((x) => x.id !== editingRowId);
     c.updatedAt = Date.now();
     persist();
-    resetForm(false);
-    renderDetail();
+    closeDetailEdit();
     toast('삭제했어요');
   });
 
@@ -467,7 +532,8 @@
 
   /* ---------- 시작 ---------- */
   setupStaticOptions();
-  showHome();
+  resetForm(true);
+  showTab('entry');
 
   if ('serviceWorker' in navigator && location.protocol === 'https:') {
     navigator.serviceWorker.register('sw.js').catch(() => {});
