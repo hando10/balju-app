@@ -197,3 +197,4 @@ textarea { resize: vertical; min-height: 64px; }
 .field-row .field { min-width: 0; }
 .field-row input[type=date] { min-width: 0; width: 100%; padding-left: 10px; padding-right: 8px; }
 #fOrdererEtc { margin-top: -6px; }
+.order-table .time { color: var(--sub); }

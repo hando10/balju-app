@@ -191,7 +191,7 @@
     $('companyTitle').textContent = c.name;
     $('orderRows').innerHTML = c.rows.map((r) => `
       <tr data-id="${r.id}" class="${r.id === editingRowId ? 'editing' : ''}">
-        <td class="nowrap">${esc(formatDate(r.date))}</td>
+        <td class="nowrap">${esc(formatDate(r.date))}${r.time ? ` <span class="time">${esc(r.time)}</span>` : ''}</td>
         <td class="nowrap">${esc(r.orderer)}</td>
         <td>${esc(r.item)}</td>
         <td>${esc(r.color)}</td>
@@ -201,6 +201,11 @@
     $('rowCount').textContent = c.rows.length ? c.rows.length + '건' : '';
     $('emptyRows').classList.toggle('hidden', c.rows.length > 0);
     $('exportBtn').disabled = $('pngBtn').disabled = c.rows.length === 0;
+  }
+
+  // 발주 버튼을 누른 한국 시각 (예: 14:30)
+  function nowTimeKST() {
+    return new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Seoul', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date());
   }
 
   function formatDate(d) {
@@ -402,7 +407,7 @@
       toast('수정했어요');
     } else {
       const c = resolveCompany();
-      c.rows.push({ id: uid(), ...data });
+      c.rows.push({ id: uid(), ...data, time: nowTimeKST(), createdAt: Date.now() });
       c.updatedAt = Date.now();
       persist();
       resetForm(false);
@@ -441,11 +446,11 @@
           <div class="sub">발주 내역 ${c.rows.length}건<br>출력일 ${esc(formatDate(todayKST()))}</div>
         </div>
         <table class="pdf-table">
-          <colgroup><col style="width:15%"><col style="width:11%"><col style="width:17%"><col style="width:15%"><col style="width:13%"><col style="width:29%"></colgroup>
+          <colgroup><col style="width:21%"><col style="width:11%"><col style="width:16%"><col style="width:14%"><col style="width:12%"><col style="width:26%"></colgroup>
           <thead><tr><th>일자</th><th>발주자</th><th>품목</th><th>색상</th><th>수량</th><th>비고</th></tr></thead>
           <tbody>${rows.map((r) => `
             <tr>
-              <td>${esc(formatDate(r.date))}</td><td>${esc(r.orderer)}</td><td>${esc(r.item)}</td>
+              <td style="white-space:nowrap">${esc(formatDate(r.date))}${r.time ? ' ' + esc(r.time) : ''}</td><td>${esc(r.orderer)}</td><td>${esc(r.item)}</td>
               <td>${esc(r.color)}</td><td>${esc(r.qty)} ${esc(r.unit)}</td><td class="memo">${esc(r.memo)}</td>
             </tr>`).join('')}
           </tbody>
