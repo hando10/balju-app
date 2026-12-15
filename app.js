@@ -705,7 +705,7 @@
     return `
       <div class="pdf-page">
         <div class="pdf-head">
-          <h1>${esc(c.name)}</h1>
+          <div class="pdf-title">${c.no ? `<div class="pdf-no">${esc(c.no)}</div>` : ''}<h1>${esc(c.name)}</h1></div>
           <div class="sub">${c.range ? `기간 ${esc(c.range)}<br>` : ''}발주 내역 ${activeCount(c.rows)}건<br>출력일 ${esc(formatDate(todayKST()))}</div>
         </div>
         <table class="pdf-table">
@@ -768,7 +768,7 @@
   async function runExport(btn, busyLabel, work) {
     const full = current();
     if (!full) return;
-    const c = { name: full.name, rows: filteredRows(full), range: rangeText() };
+    const c = { no: full.no, name: full.name, rows: filteredRows(full), range: rangeText() };
     if (!c.rows.length) return toast('변환할 내역이 없어요');
     if (!window.jspdf || !window.html2canvas) return toast('변환 기능을 불러오는 중이에요. 잠시 후 다시 눌러주세요');
     const label = btn.textContent;

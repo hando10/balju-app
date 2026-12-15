@@ -279,3 +279,5 @@ tr.struck td {
 .no-row .field { min-width: 0; }
 #fNo { text-align: center; padding-left: 6px; padding-right: 6px; }
 .company-list .no { color: var(--primary); font-weight: 700; }
+/* PDF/PNG 위쪽 큰 번호 */
+.pdf-no { font-size: 64px; font-weight: 800; line-height: 1; margin-bottom: 6px; color: #111; }
