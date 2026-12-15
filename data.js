@@ -31,4 +31,4 @@ const ITEMS = {
 };
 
 // 수량 단위
-const UNITS = ['절', '야드'];
+const UNITS = ['야드', '절']; // 첫 번째가 기본으로 선택돼요
