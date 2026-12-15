@@ -242,7 +242,7 @@
   }
 
   function setupStaticOptions() {
-    fillSelect($('fOrderer'), ORDERERS, '발주자 선택');
+    fillSelect($('fOrderer'), [...ORDERERS, ETC], '발주자 선택');
     fillSelect($('fItem'), [...Object.keys(ITEMS), ETC], '품목 선택');
     $('fUnit').innerHTML = UNITS.map((u) => `<button type="button" data-unit="${esc(u)}">${esc(u)}</button>`).join('');
     setUnit(UNITS[0]);
@@ -268,10 +268,15 @@
   }
 
   function toggleEtc() {
+    $('fOrdererEtc').classList.toggle('hidden', $('fOrderer').value !== ETC);
     $('fItemEtc').classList.toggle('hidden', $('fItem').value !== ETC);
     $('fColorEtc').classList.toggle('hidden', $('fColor').value !== ETC);
   }
 
+  $('fOrderer').addEventListener('change', () => {
+    toggleEtc();
+    if ($('fOrderer').value === ETC) $('fOrdererEtc').focus();
+  });
   $('fItem').addEventListener('change', () => {
     updateColorOptions();
     if ($('fItem').value === ETC) $('fItemEtc').focus();
@@ -296,7 +301,8 @@
 
   function readForm() {
     const date = $('fDate').value;
-    const orderer = $('fOrderer').value;
+    const ordererSel = $('fOrderer').value;
+    const orderer = ordererSel === ETC ? $('fOrdererEtc').value.trim() : ordererSel;
     const itemSel = $('fItem').value;
     const item = itemSel === ETC ? $('fItemEtc').value.trim() : itemSel;
     const colorSel = $('fColor').value;
@@ -309,7 +315,8 @@
       if ($('fCompany').value === NEW_COMPANY && !$('fCompanyNew').value.trim()) return showError('새 상호를 입력하세요');
     }
     if (!date) return showError('일자를 입력하세요');
-    if (!orderer) return showError('발주자를 고르세요');
+    if (!ordererSel) return showError('발주자를 고르세요');
+    if (!orderer) return showError('발주자를 직접 입력하세요');
     if (!itemSel) return showError('품목을 고르세요');
     if (!item) return showError('품목을 직접 입력하세요');
     if (!colorSel) return showError('색상을 고르세요');
@@ -331,6 +338,7 @@
     $('editActions').classList.add('hidden');
     $('fDate').value = full || !keepDate ? todayKST() : keepDate;
     $('fOrderer').value = full ? '' : keepOrderer;
+    if (full) $('fOrdererEtc').value = '';
     $('fItem').value = '';
     $('fItemEtc').value = '';
     $('fColorEtc').value = '';
@@ -354,7 +362,8 @@
     $('fDate').value = r.date;
     // 목록에 없는 값이면 직접 입력(기타)으로 보여줘요
     if (ORDERERS.includes(r.orderer)) $('fOrderer').value = r.orderer;
-    else { $('fOrderer').insertAdjacentHTML('beforeend', `<option value="${esc(r.orderer)}">${esc(r.orderer)}</option>`); $('fOrderer').value = r.orderer; }
+    else $('fOrderer').value = ETC;
+    $('fOrdererEtc').value = ORDERERS.includes(r.orderer) ? '' : r.orderer;
     const knownItem = Object.prototype.hasOwnProperty.call(ITEMS, r.item);
     $('fItem').value = knownItem ? r.item : ETC;
     $('fItemEtc').value = knownItem ? '' : r.item;
