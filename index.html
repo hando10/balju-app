@@ -117,6 +117,23 @@
 
     <main class="content">
       <div id="detailFormHost"></div>
+      <div class="card range-card">
+        <div class="range-head">
+          <h2>기간 선택</h2>
+          <button type="button" id="rangeClear" class="link-btn hidden">전체 보기</button>
+        </div>
+        <div class="range-row">
+          <span class="range-label">시작</span>
+          <div class="date-box"><span id="rStartDateText" class="date-text"></span><input type="date" id="rStartDate" aria-label="시작 날짜"></div>
+          <div class="date-box"><span id="rStartTimeText" class="date-text"></span><input type="time" id="rStartTime" step="1" aria-label="시작 시간"></div>
+        </div>
+        <div class="range-row">
+          <span class="range-label">끝</span>
+          <div class="date-box"><span id="rEndDateText" class="date-text"></span><input type="date" id="rEndDate" aria-label="끝 날짜"></div>
+          <div class="date-box"><span id="rEndTimeText" class="date-text"></span><input type="time" id="rEndTime" step="1" aria-label="끝 시간"></div>
+        </div>
+        <p class="range-hint">기간을 정하면 그 사이에 발주한 내역만 보이고, PDF/PNG도 그 내역만 변환돼요.</p>
+      </div>
       <h2 class="section-title"><span>발주 내역 <span id="rowCount"></span></span> <small>줄을 누르면 수정/삭제</small></h2>
       <div class="table-wrap">
         <table class="order-table">

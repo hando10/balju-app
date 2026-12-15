@@ -211,3 +211,17 @@ textarea { resize: vertical; min-height: 64px; }
 }
 .date-box input[type=date]::-webkit-calendar-picker-indicator { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
 .date-box:focus-within .date-text { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(49,130,246,.15); }
+
+/* 기간 선택 */
+.range-card { display: grid; gap: 10px; margin-bottom: 4px; }
+.range-head { display: flex; justify-content: space-between; align-items: center; }
+.range-head h2 { margin: 0; font-size: 16px; }
+.link-btn { border: 0; background: #e8f3ff; color: var(--primary); font: inherit; font-size: 14px; font-weight: 600; padding: 6px 12px; border-radius: 8px; cursor: pointer; }
+.range-row { display: grid; grid-template-columns: 34px minmax(0, 1.15fr) minmax(0, 1fr); gap: 6px; align-items: center; }
+.range-label { font-size: 14px; color: var(--sub); font-weight: 600; }
+.range-row .date-text { padding: 10px 8px; min-height: 44px; font-size: 15px; justify-content: center; }
+.date-box input[type=time] {
+  position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; min-height: 0; padding: 0; border: 0; cursor: pointer; font-size: 16px;
+}
+.date-box input[type=time]::-webkit-calendar-picker-indicator { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.range-hint { margin: 0; font-size: 12px; color: var(--sub); }

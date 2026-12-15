@@ -127,6 +127,7 @@
     $('detail').classList.remove('hidden');
     // 상세 화면에서는 줄을 눌렀을 때만 수정 칸이 보여요
     $('detailFormHost').appendChild($('orderForm'));
+    clearRange();
     resetForm(false);
     $('orderForm').classList.add('hidden');
     renderDetail();
@@ -189,7 +190,8 @@
     const c = current();
     if (!c) return showTab('companies');
     $('companyTitle').textContent = c.name;
-    $('orderRows').innerHTML = c.rows.map((r) => `
+    const rows = filteredRows(c);
+    $('orderRows').innerHTML = rows.map((r) => `
       <tr data-id="${r.id}" class="${r.id === editingRowId ? 'editing' : ''}">
         <td class="nowrap">${esc(formatDate(r.date))}${rowTime(r) ? ` <span class="time">${esc(rowTime(r))}</span>` : ''}</td>
         <td class="nowrap">${esc(r.orderer)}</td>
@@ -198,10 +200,70 @@
         <td class="nowrap">${esc(r.qty)} ${esc(r.unit)}</td>
         <td class="memo">${esc(r.memo)}</td>
       </tr>`).join('');
-    $('rowCount').textContent = c.rows.length ? c.rows.length + '건' : '';
-    $('emptyRows').classList.toggle('hidden', c.rows.length > 0);
-    $('exportBtn').disabled = $('pngBtn').disabled = c.rows.length === 0;
+    const filtered = rangeActive();
+    $('rowCount').textContent = filtered ? `${rows.length}건 / 전체 ${c.rows.length}건` : (c.rows.length ? c.rows.length + '건' : '');
+    $('emptyRows').textContent = filtered && c.rows.length ? '이 기간에 발주한 내역이 없어요.' : '아직 발주 내역이 없어요.';
+    $('emptyRows').classList.toggle('hidden', rows.length > 0);
+    $('exportBtn').disabled = $('pngBtn').disabled = rows.length === 0;
+    $('rangeClear').classList.toggle('hidden', !filtered);
   }
+
+  /* ---------- 기간 선택 ----------
+   * 표에 보이는 "일자 + 발주 시각"을 기준으로 시작~끝 사이의 내역만 보여주고 변환해요.
+   * 비워 둔 칸은 제한 없음(처음부터 / 끝까지)이에요.
+   */
+  const RANGE_IDS = ['rStartDate', 'rStartTime', 'rEndDate', 'rEndTime'];
+
+  function normTime(t, fallback) {
+    if (!t) return fallback;
+    return t.length === 5 ? t + ':00' : t.slice(0, 8);
+  }
+  function rangeBounds() {
+    const sd = $('rStartDate').value, ed = $('rEndDate').value;
+    return {
+      start: sd ? `${sd} ${normTime($('rStartTime').value, '00:00:00')}` : '',
+      end: ed ? `${ed} ${normTime($('rEndTime').value, '23:59:59')}` : '',
+    };
+  }
+  const rangeActive = () => { const b = rangeBounds(); return !!(b.start || b.end); };
+  const rowStamp = (r) => `${r.date} ${rowTime(r) ? normTime(rowTime(r)) : '00:00:00'}`;
+
+  function filteredRows(c) {
+    const { start, end } = rangeBounds();
+    return c.rows.filter((r) => {
+      const t = rowStamp(r);
+      return (!start || t >= start) && (!end || t <= end);
+    });
+  }
+  function rangeText() {
+    const { start, end } = rangeBounds();
+    if (!start && !end) return '';
+    const f = (v) => (v ? formatDate(v.slice(0, 10)) + ' ' + v.slice(11) : '');
+    return `${f(start) || '처음'} ~ ${f(end) || '현재'}`;
+  }
+
+  function syncRangeTexts() {
+    $('rStartDateText').textContent = $('rStartDate').value ? formatDate($('rStartDate').value) : '처음부터';
+    $('rEndDateText').textContent = $('rEndDate').value ? formatDate($('rEndDate').value) : '끝까지';
+    $('rStartTimeText').textContent = $('rStartDate').value ? normTime($('rStartTime').value, '00:00:00') : '--:--:--';
+    $('rEndTimeText').textContent = $('rEndDate').value ? normTime($('rEndTime').value, '23:59:59') : '--:--:--';
+  }
+  function clearRange() {
+    RANGE_IDS.forEach((id) => { $(id).value = ''; });
+    syncRangeTexts();
+  }
+  RANGE_IDS.forEach((id) => {
+    const on = () => {
+      // 시간만 고르고 날짜가 비어 있으면 오늘 날짜로 채워요
+      const dateId = id.replace('Time', 'Date');
+      if (dateId !== id && $(id).value && !$(dateId).value) $(dateId).value = todayKST();
+      syncRangeTexts();
+      renderDetail();
+    };
+    $(id).addEventListener('input', on);
+    $(id).addEventListener('change', on);
+  });
+  $('rangeClear').addEventListener('click', () => { clearRange(); renderDetail(); });
 
   // 발주 버튼을 누른 한국 시각 (예: 14:30:05)
   function timeKST(ms) {
@@ -453,7 +515,7 @@
       <div class="pdf-page">
         <div class="pdf-head">
           <h1>${esc(c.name)}</h1>
-          <div class="sub">발주 내역 ${c.rows.length}건<br>출력일 ${esc(formatDate(todayKST()))}</div>
+          <div class="sub">${c.range ? `기간 ${esc(c.range)}<br>` : ''}발주 내역 ${c.rows.length}건<br>출력일 ${esc(formatDate(todayKST()))}</div>
         </div>
         <table class="pdf-table">
           <colgroup><col style="width:24%"><col style="width:11%"><col style="width:15%"><col style="width:13%"><col style="width:12%"><col style="width:25%"></colgroup>
@@ -511,8 +573,10 @@
   const canvasToBlob = (cv, type, q) => new Promise((res) => cv.toBlob(res, type, q));
 
   async function runExport(btn, busyLabel, work) {
-    const c = current();
-    if (!c || !c.rows.length) return;
+    const full = current();
+    if (!full) return;
+    const c = { name: full.name, rows: filteredRows(full), range: rangeText() };
+    if (!c.rows.length) return toast('변환할 내역이 없어요');
     if (!window.jspdf || !window.html2canvas) return toast('변환 기능을 불러오는 중이에요. 잠시 후 다시 눌러주세요');
     const label = btn.textContent;
     $('exportBtn').disabled = $('pngBtn').disabled = true;
