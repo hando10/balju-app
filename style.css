@@ -187,3 +187,7 @@ textarea { resize: vertical; min-height: 64px; }
 .tab-ico { font-size: 20px; line-height: 1.2; }
 .tab-screen .content { padding-bottom: calc(env(safe-area-inset-bottom) + 90px); }
 .company-pick { font-weight: 700; }
+
+/* PDF / PNG 변환 버튼 두 개 나란히 */
+.export-row { display: flex; gap: 8px; max-width: 728px; margin: 0 auto; }
+.export-row .btn { flex: 1; }

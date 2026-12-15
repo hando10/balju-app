@@ -200,7 +200,7 @@
       </tr>`).join('');
     $('rowCount').textContent = c.rows.length ? c.rows.length + '건' : '';
     $('emptyRows').classList.toggle('hidden', c.rows.length > 0);
-    $('exportBtn').disabled = c.rows.length === 0;
+    $('exportBtn').disabled = $('pngBtn').disabled = c.rows.length === 0;
   }
 
   function formatDate(d) {
@@ -467,68 +467,104 @@
     return pages;
   }
 
-  async function exportPdf() {
-    const c = current();
-    if (!c || !c.rows.length) return;
-    if (!window.jspdf || !window.html2canvas) return toast('PDF 기능을 불러오는 중이에요. 잠시 후 다시 눌러주세요');
-    const btn = $('exportBtn');
-    btn.disabled = true;
-    btn.textContent = 'PDF 만드는 중...';
+  // 표를 A4 크기 페이지 이미지(canvas)로 만들어요. PDF와 PNG가 같이 써요.
+  async function renderPageCanvases(c) {
     const stage = $('pdfStage');
     try {
       const pages = paginate(c);
-      const { jsPDF } = window.jspdf;
-      const pdf = new jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait', compress: true });
+      const canvases = [];
       for (let i = 0; i < pages.length; i++) {
         stage.innerHTML = pageHtml(c, pages[i], i + 1, pages.length);
-        const canvas = await window.html2canvas(stage.firstElementChild, { scale: 2, backgroundColor: '#ffffff', logging: false });
-        if (i > 0) pdf.addPage();
-        pdf.addImage(canvas.toDataURL('image/jpeg', 0.92), 'JPEG', 0, 0, 210, 297);
+        canvases.push(await window.html2canvas(stage.firstElementChild, { scale: 2, backgroundColor: '#ffffff', logging: false }));
       }
-      const safeName = c.name.replace(/[\\/:*?"<>|]/g, '_');
-      const fileName = `${safeName}_발주내역_${todayKST()}.pdf`;
-      await savePdf(pdf, fileName);
-    } catch (err) {
-      console.error(err);
-      toast('PDF를 만들지 못했어요. 다시 시도해 주세요');
+      return canvases;
     } finally {
       stage.innerHTML = '';
-      btn.disabled = false;
-      btn.textContent = '변환하기 (PDF 저장)';
     }
   }
 
-  async function savePdf(pdf, fileName) {
-    const blob = pdf.output('blob');
-    const file = new File([blob], fileName, { type: 'application/pdf' });
+  const baseFileName = (c) => `${c.name.replace(/[\\/:*?"<>|]/g, '_')}_발주내역_${todayKST()}`;
+  const canvasToBlob = (cv, type, q) => new Promise((res) => cv.toBlob(res, type, q));
+
+  async function runExport(btn, busyLabel, work) {
+    const c = current();
+    if (!c || !c.rows.length) return;
+    if (!window.jspdf || !window.html2canvas) return toast('변환 기능을 불러오는 중이에요. 잠시 후 다시 눌러주세요');
+    const label = btn.textContent;
+    $('exportBtn').disabled = $('pngBtn').disabled = true;
+    btn.textContent = busyLabel;
+    try {
+      await work(c);
+    } catch (err) {
+      console.error(err);
+      toast('변환하지 못했어요. 다시 시도해 주세요');
+    } finally {
+      $('exportBtn').disabled = $('pngBtn').disabled = false;
+      btn.textContent = label;
+    }
+  }
+
+  function exportPdf() {
+    return runExport($('exportBtn'), 'PDF 만드는 중...', async (c) => {
+      const canvases = await renderPageCanvases(c);
+      const { jsPDF } = window.jspdf;
+      const pdf = new jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait', compress: true });
+      canvases.forEach((cv, i) => {
+        if (i > 0) pdf.addPage();
+        pdf.addImage(cv.toDataURL('image/jpeg', 0.92), 'JPEG', 0, 0, 210, 297);
+      });
+      const name = baseFileName(c) + '.pdf';
+      await saveFiles([new File([pdf.output('blob')], name, { type: 'application/pdf' })], 'PDF');
+    });
+  }
+
+  function exportPng() {
+    return runExport($('pngBtn'), 'PNG 만드는 중...', async (c) => {
+      const canvases = await renderPageCanvases(c);
+      const base = baseFileName(c);
+      const files = [];
+      for (let i = 0; i < canvases.length; i++) {
+        const blob = await canvasToBlob(canvases[i], 'image/png');
+        const name = canvases.length > 1 ? `${base}_${i + 1}.png` : `${base}.png`;
+        files.push(new File([blob], name, { type: 'image/png' }));
+      }
+      await saveFiles(files, '이미지');
+    });
+  }
+
+  // 아이폰: 공유 창으로 "파일에 저장", "이미지 저장"(사진), 카카오톡 등으로 보낼 수 있어요
+  // 컴퓨터: 파일로 바로 내려받아요
+  async function saveFiles(files, kind) {
     const isTouch = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-    // 아이폰: 공유 창을 열어 "파일에 저장"이나 카카오톡 등으로 보낼 수 있게 해요
-    if (isTouch && navigator.canShare && navigator.canShare({ files: [file] })) {
+    if (isTouch && navigator.canShare && navigator.canShare({ files })) {
       try {
-        await navigator.share({ files: [file], title: fileName });
+        await navigator.share({ files });
         return;
       } catch (e) {
         if (e && e.name === 'AbortError') return; // 사용자가 공유 창을 닫음
-        // PDF 만드는 데 시간이 걸려 공유 창이 막히면, 버튼을 한 번 더 눌러 열어요
+        // 만드는 데 시간이 걸려 공유 창이 막히면, 버튼을 한 번 더 눌러 열어요
         const go = await modal({
-          title: 'PDF가 준비됐어요',
-          text: '아래 버튼을 누르면 "파일에 저장"하거나 다른 앱으로 보낼 수 있어요.',
+          title: `${kind}가 준비됐어요`,
+          text: files.length > 1 ? `${files.length}장이에요. 아래 버튼을 눌러 저장하거나 보내세요.` : '아래 버튼을 눌러 저장하거나 다른 앱으로 보내세요.',
           buttons: [{ label: '닫기', value: false }, { label: '저장/공유', cls: 'primary', value: true }],
         });
         if (!go) return;
-        try { await navigator.share({ files: [file], title: fileName }); return; }
+        try { await navigator.share({ files }); return; }
         catch (e2) { if (e2 && e2.name === 'AbortError') return; }
       }
     }
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url; a.download = fileName;
-    document.body.appendChild(a); a.click(); a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 60000);
-    toast('PDF를 저장했어요');
+    files.forEach((f, i) => setTimeout(() => {
+      const url = URL.createObjectURL(f);
+      const a = document.createElement('a');
+      a.href = url; a.download = f.name;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 60000);
+    }, i * 400));
+    toast(`${kind}를 저장했어요`);
   }
 
   $('exportBtn').addEventListener('click', exportPdf);
+  $('pngBtn').addEventListener('click', exportPng);
 
   /* ---------- 시작 ---------- */
   setupStaticOptions();
