@@ -677,7 +677,7 @@
             </tr>`).join('')}
           </tbody>
         </table>
-        <div class="pdf-foot">${pageNo} / ${pageCount}</div>
+        ${pageCount > 1 ? `<div class="pdf-foot">${pageNo} / ${pageCount}</div>` : '<div class="pdf-foot"></div>'}
       </div>`;
   }
 
@@ -687,7 +687,7 @@
     stage.innerHTML = pageHtml(c, c.rows, 1, 1);
     const page = stage.querySelector('.pdf-page');
     const table = stage.querySelector('.pdf-table');
-    const pageInner = page.clientHeight - 56 * 2;
+    const pageInner = 1123 - 56 * 2; // A4 한 장 높이 기준으로 나눠요
     const headH = stage.querySelector('.pdf-head').offsetHeight + 18;
     const theadH = table.tHead.offsetHeight;
     const footH = stage.querySelector('.pdf-foot').offsetHeight + 4;
@@ -746,10 +746,17 @@
     return runExport($('exportBtn'), 'PDF 만드는 중...', async (c) => {
       const canvases = await renderPageCanvases(c);
       const { jsPDF } = window.jspdf;
-      const pdf = new jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait', compress: true });
+      // 페이지 높이를 내용 길이에 맞춰요 (가로는 A4 폭 210mm 그대로)
+      const size = (cv) => {
+        const h = Math.round((210 * cv.height / cv.width) * 100) / 100;
+        return { h, format: [210, h], orientation: h >= 210 ? 'portrait' : 'landscape' };
+      };
+      const first = size(canvases[0]);
+      const pdf = new jsPDF({ unit: 'mm', format: first.format, orientation: first.orientation, compress: true });
       canvases.forEach((cv, i) => {
-        if (i > 0) pdf.addPage();
-        pdf.addImage(cv.toDataURL('image/jpeg', 0.92), 'JPEG', 0, 0, 210, 297);
+        const sz = size(cv);
+        if (i > 0) pdf.addPage(sz.format, sz.orientation);
+        pdf.addImage(cv.toDataURL('image/jpeg', 0.92), 'JPEG', 0, 0, 210, sz.h);
       });
       const name = baseFileName(c) + '.pdf';
       await saveFiles([new File([pdf.output('blob')], name, { type: 'application/pdf' })], 'PDF');
