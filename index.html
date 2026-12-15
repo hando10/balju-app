@@ -36,7 +36,11 @@
           <div class="field-row">
             <label class="field">
               <span>일자</span>
-              <input type="date" id="fDate" required>
+              <div class="date-box">
+                <span id="fDateText" class="date-text"></span>
+                <span class="date-ico" aria-hidden="true">📅</span>
+                <input type="date" id="fDate" required aria-label="일자">
+              </div>
             </label>
             <div class="field">
               <span>발주자</span>

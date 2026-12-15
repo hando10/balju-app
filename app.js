@@ -208,6 +208,13 @@
     return new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Seoul', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date());
   }
 
+  // 일자 칸은 휴대폰 언어 설정과 상관없이 연.월.일로 보여줘요
+  function syncDateText() {
+    $('fDateText').textContent = formatDate($('fDate').value) || '날짜 선택';
+  }
+  $('fDate').addEventListener('input', syncDateText);
+  $('fDate').addEventListener('change', syncDateText);
+
   function formatDate(d) {
     // 2026-12-15 → 2026.12.15
     return (d || '').replace(/-/g, '.');
@@ -342,6 +349,7 @@
     $('addActions').classList.remove('hidden');
     $('editActions').classList.add('hidden');
     $('fDate').value = full || !keepDate ? todayKST() : keepDate;
+    syncDateText();
     $('fOrderer').value = full ? '' : keepOrderer;
     if (full) $('fOrdererEtc').value = '';
     $('fItem').value = '';
@@ -365,6 +373,7 @@
     $('addActions').classList.add('hidden');
     $('editActions').classList.remove('hidden');
     $('fDate').value = r.date;
+    syncDateText();
     // 목록에 없는 값이면 직접 입력(기타)으로 보여줘요
     if (ORDERERS.includes(r.orderer)) $('fOrderer').value = r.orderer;
     else $('fOrderer').value = ETC;

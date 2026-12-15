@@ -1,6 +1,6 @@
 // 오프라인에서도 앱이 열리도록 파일을 저장해 두는 코드예요.
 // 파일을 고친 뒤 앱에 바로 반영이 안 되면 아래 버전 숫자를 하나 올려주세요.
-const CACHE = 'balju-v6';
+const CACHE = 'balju-v7';
 const FILES = ['./', 'index.html', 'style.css', 'app.js', 'data.js', 'manifest.json',
   'vendor/jspdf.umd.min.js', 'vendor/html2canvas.min.js', 'icons/icon-192.png', 'icons/apple-touch-icon.png'];
 
