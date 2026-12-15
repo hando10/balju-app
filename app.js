@@ -205,7 +205,7 @@
     $('emptyRows').textContent = filtered && c.rows.length ? '이 기간에 발주한 내역이 없어요.' : '아직 발주 내역이 없어요.';
     $('emptyRows').classList.toggle('hidden', rows.length > 0);
     $('exportBtn').disabled = $('pngBtn').disabled = rows.length === 0;
-    $('rangeClear').classList.toggle('hidden', !filtered);
+    updateChips();
   }
 
   /* ---------- 기간 선택 ----------
@@ -245,8 +245,8 @@
   function syncRangeTexts() {
     $('rStartDateText').textContent = $('rStartDate').value ? formatDate($('rStartDate').value) : '처음부터';
     $('rEndDateText').textContent = $('rEndDate').value ? formatDate($('rEndDate').value) : '끝까지';
-    $('rStartTimeText').textContent = $('rStartDate').value ? normTime($('rStartTime').value, '00:00:00') : '--:--:--';
-    $('rEndTimeText').textContent = $('rEndDate').value ? normTime($('rEndTime').value, '23:59:59') : '--:--:--';
+    $('rStartTimeText').textContent = $('rStartDate').value ? normTime($('rStartTime').value, '00:00:00') : '시간';
+    $('rEndTimeText').textContent = $('rEndDate').value ? normTime($('rEndTime').value, '23:59:59') : '시간';
   }
   function clearRange() {
     RANGE_IDS.forEach((id) => { $(id).value = ''; });
@@ -263,7 +263,45 @@
     $(id).addEventListener('input', on);
     $(id).addEventListener('change', on);
   });
-  $('rangeClear').addEventListener('click', () => { clearRange(); renderDetail(); });
+  // 빠른 선택: 전체 / 오늘 / 어제 / 최근 7일 / 이번 달
+  function shiftDay(ymd, days) {
+    const d = new Date(ymd + 'T12:00:00Z');
+    d.setUTCDate(d.getUTCDate() + days);
+    return d.toISOString().slice(0, 10);
+  }
+  function presetRange(name) {
+    const t = todayKST();
+    switch (name) {
+      case 'today': return [t, t];
+      case 'yesterday': { const y = shiftDay(t, -1); return [y, y]; }
+      case 'week': return [shiftDay(t, -6), t];
+      case 'month': return [t.slice(0, 8) + '01', t];
+      default: return ['', ''];
+    }
+  }
+  function updateChips() {
+    const noTime = !$('rStartTime').value && !$('rEndTime').value;
+    let active = null;
+    if (noTime) {
+      for (const b of $('rangeChips').querySelectorAll('button')) {
+        const [a, z] = presetRange(b.dataset.preset);
+        if (a === $('rStartDate').value && z === $('rEndDate').value) { active = b.dataset.preset; break; }
+      }
+    }
+    $('rangeChips').querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.preset === active));
+    const c = current();
+    $('rangeSummary').textContent = c && rangeActive() ? `${filteredRows(c).length}건` : '';
+  }
+  $('rangeChips').addEventListener('click', (e) => {
+    const b = e.target.closest('button[data-preset]');
+    if (!b) return;
+    const [a, z] = presetRange(b.dataset.preset);
+    clearRange();
+    $('rStartDate').value = a;
+    $('rEndDate').value = z;
+    syncRangeTexts();
+    renderDetail();
+  });
 
   // 발주 버튼을 누른 한국 시각 (예: 14:30:05)
   function timeKST(ms) {

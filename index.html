@@ -12,7 +12,7 @@
   <link rel="manifest" href="manifest.json">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <link rel="icon" type="image/png" href="icons/icon-192.png">
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css?v=11">
 </head>
 <body>
   <!-- 첫 화면: 새 발주 입력 -->
@@ -120,7 +120,14 @@
       <div class="card range-card">
         <div class="range-head">
           <h2>기간 선택</h2>
-          <button type="button" id="rangeClear" class="link-btn hidden">전체 보기</button>
+          <span id="rangeSummary" class="range-summary"></span>
+        </div>
+        <div class="chips" id="rangeChips">
+          <button type="button" data-preset="all">전체</button>
+          <button type="button" data-preset="today">오늘</button>
+          <button type="button" data-preset="yesterday">어제</button>
+          <button type="button" data-preset="week">최근 7일</button>
+          <button type="button" data-preset="month">이번 달</button>
         </div>
         <div class="range-row">
           <span class="range-label">시작</span>
@@ -132,7 +139,7 @@
           <div class="date-box"><span id="rEndDateText" class="date-text"></span><input type="date" id="rEndDate" aria-label="끝 날짜"></div>
           <div class="date-box"><span id="rEndTimeText" class="date-text"></span><input type="time" id="rEndTime" step="1" aria-label="끝 시간"></div>
         </div>
-        <p class="range-hint">기간을 정하면 그 사이에 발주한 내역만 보이고, PDF/PNG도 그 내역만 변환돼요.</p>
+        <p class="range-hint">고른 기간의 내역만 보이고, PDF/PNG도 그 내역만 변환돼요.</p>
       </div>
       <h2 class="section-title"><span>발주 내역 <span id="rowCount"></span></span> <small>줄을 누르면 수정/삭제</small></h2>
       <div class="table-wrap">
@@ -167,9 +174,9 @@
   <div id="toast" class="toast hidden"></div>
   <div id="pdfStage" aria-hidden="true"></div>
 
-  <script src="data.js"></script>
+  <script src="data.js?v=11"></script>
   <script src="vendor/html2canvas.min.js" defer></script>
   <script src="vendor/jspdf.umd.min.js" defer></script>
-  <script src="app.js" defer></script>
+  <script src="app.js?v=11" defer></script>
 </body>
 </html>
