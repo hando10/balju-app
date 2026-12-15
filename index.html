@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>발주 관리</title>
+  <meta name="theme-color" content="#ffffff">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="발주">
+  <link rel="manifest" href="manifest.json">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="icon" type="image/png" href="icons/icon-192.png">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <!-- 첫 화면: 상호 목록 -->
+  <section id="home" class="screen">
+    <header class="topbar">
+      <h1>발주 관리</h1>
+    </header>
+    <main class="content">
+      <ul id="companyList" class="company-list"></ul>
+      <p id="emptyHome" class="empty">아직 상호가 없어요.<br>아래 버튼으로 새 상호를 추가하세요.</p>
+    </main>
+    <footer class="bottom-bar">
+      <button id="addCompanyBtn" class="btn primary full">+ 새 상호 추가</button>
+    </footer>
+  </section>
+
+  <!-- 상호 상세 화면 -->
+  <section id="detail" class="screen hidden">
+    <header class="topbar">
+      <button id="backBtn" class="icon-btn" aria-label="뒤로">‹</button>
+      <h1 id="companyTitle"></h1>
+      <button id="companyMenuBtn" class="icon-btn" aria-label="상호 설정">⋯</button>
+    </header>
+
+    <main class="content">
+      <form id="orderForm" class="card form" autocomplete="off" novalidate>
+        <div class="form-head">
+          <h2 id="formTitle">새 발주 입력</h2>
+        </div>
+
+        <label class="field">
+          <span>일자</span>
+          <input type="date" id="fDate" required>
+        </label>
+
+        <label class="field">
+          <span>발주자</span>
+          <select id="fOrderer" required></select>
+        </label>
+
+        <div class="field">
+          <span>품목</span>
+          <select id="fItem" required></select>
+          <input type="text" id="fItemEtc" class="hidden" placeholder="품목을 직접 입력하세요" maxlength="50">
+        </div>
+
+        <div class="field">
+          <span>색상</span>
+          <select id="fColor" required></select>
+          <input type="text" id="fColorEtc" class="hidden" placeholder="색상을 직접 입력하세요" maxlength="50">
+        </div>
+
+        <div class="field">
+          <span>수량</span>
+          <div class="qty-row">
+            <input type="number" id="fQty" inputmode="numeric" pattern="[0-9]*" min="1" step="1" placeholder="0" required>
+            <div class="segmented" id="fUnit"></div>
+          </div>
+        </div>
+
+        <label class="field">
+          <span>비고 <em id="memoCount">0/200</em></span>
+          <textarea id="fMemo" rows="2" maxlength="200" placeholder="메모 (선택)"></textarea>
+        </label>
+
+        <p id="formError" class="form-error hidden"></p>
+
+        <div id="addActions">
+          <button type="submit" class="btn primary full big">발주</button>
+        </div>
+        <div id="editActions" class="edit-actions hidden">
+          <button type="button" id="deleteRowBtn" class="btn danger">삭제</button>
+          <button type="button" id="cancelEditBtn" class="btn">취소</button>
+          <button type="submit" class="btn primary">수정 저장</button>
+        </div>
+      </form>
+      <h2 class="section-title"><span>발주 내역 <span id="rowCount"></span></span> <small>줄을 누르면 수정/삭제</small></h2>
+      <div class="table-wrap">
+        <table class="order-table">
+          <thead>
+            <tr><th>일자</th><th>발주자</th><th>품목</th><th>색상</th><th>수량</th><th>비고</th></tr>
+          </thead>
+          <tbody id="orderRows"></tbody>
+        </table>
+        <p id="emptyRows" class="empty small">아직 발주 내역이 없어요.</p>
+      </div>
+
+    </main>
+
+    <footer class="bottom-bar">
+      <button id="exportBtn" class="btn dark full">변환하기 (PDF 저장)</button>
+    </footer>
+  </section>
+
+  <!-- 입력 창(팝업) -->
+  <div id="modal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-box">
+      <h3 id="modalTitle"></h3>
+      <p id="modalText" class="modal-text"></p>
+      <input type="text" id="modalInput" maxlength="40">
+      <div class="modal-actions" id="modalActions"></div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+  <div id="pdfStage" aria-hidden="true"></div>
+
+  <script src="data.js"></script>
+  <script src="vendor/html2canvas.min.js" defer></script>
+  <script src="vendor/jspdf.umd.min.js" defer></script>
+  <script src="app.js" defer></script>
+</body>
+</html>

@@ -1,0 +1,173 @@
+/* ===== 색상, 글씨 등 기본 디자인 값 ===== */
+:root {
+  --primary: #3182f6;     /* 주요 버튼 색 */
+  --primary-press: #1b64da;
+  --dark: #191f28;        /* 변환하기 버튼 색 */
+  --danger: #f04452;
+  --bg: #f2f4f6;          /* 화면 배경 */
+  --card: #ffffff;
+  --text: #191f28;
+  --sub: #6b7684;
+  --line: #e5e8eb;
+  --radius: 14px;
+  --font: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Pretendard", "Noto Sans KR", "Malgun Gothic", sans-serif;
+}
+
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; padding: 0; }
+body {
+  font-family: var(--font);
+  background: var(--bg);
+  color: var(--text);
+  font-size: 16px;
+  -webkit-text-size-adjust: 100%;
+}
+.hidden { display: none !important; }
+
+.screen { min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; }
+
+/* 상단 바 */
+.topbar {
+  position: sticky; top: 0; z-index: 5;
+  display: flex; align-items: center; gap: 8px;
+  padding: calc(env(safe-area-inset-top) + 12px) 16px 12px;
+  background: rgba(255,255,255,.95);
+  backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+  border-bottom: 1px solid var(--line);
+}
+.topbar h1 { flex: 1; margin: 0; font-size: 20px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#detail .topbar h1 { text-align: center; font-size: 18px; }
+.icon-btn {
+  width: 40px; height: 40px; border: 0; background: transparent;
+  font-size: 28px; line-height: 1; color: var(--text); border-radius: 10px; cursor: pointer;
+}
+.icon-btn:active { background: var(--bg); }
+
+.content { flex: 1; padding: 16px; padding-bottom: 110px; max-width: 760px; width: 100%; margin: 0 auto; }
+
+/* 하단 고정 버튼 영역 */
+.bottom-bar {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 5;
+  padding: 12px 16px calc(env(safe-area-inset-bottom) + 12px);
+  background: linear-gradient(to top, var(--bg) 70%, rgba(242,244,246,0));
+}
+.bottom-bar .btn { max-width: 728px; margin: 0 auto; display: block; }
+
+/* 버튼 */
+.btn {
+  appearance: none; -webkit-appearance: none;
+  border: 0; border-radius: 12px; padding: 14px 16px;
+  font: inherit; font-size: 16px; font-weight: 600;
+  background: #e8f3ff; color: var(--primary); cursor: pointer;
+}
+.btn:active { filter: brightness(.95); }
+.btn.primary { background: var(--primary); color: #fff; }
+.btn.primary:active { background: var(--primary-press); }
+.btn.dark { background: var(--dark); color: #fff; }
+.btn.danger { background: #ffeeee; color: var(--danger); }
+.btn.full { width: 100%; }
+.btn.big { padding: 16px; font-size: 17px; }
+.btn:disabled { opacity: .5; }
+
+/* 상호 목록 */
+.company-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.company-list li {
+  background: var(--card); border-radius: var(--radius); padding: 18px 16px;
+  display: flex; align-items: center; gap: 12px; cursor: pointer;
+  box-shadow: 0 1px 2px rgba(0,0,0,.04);
+}
+.company-list li:active { background: #f9fafb; }
+.company-list .name { flex: 1; font-size: 17px; font-weight: 600; word-break: break-all; }
+.company-list .meta { color: var(--sub); font-size: 14px; white-space: nowrap; }
+.company-list .chev { color: #b0b8c1; font-size: 22px; }
+
+.empty { text-align: center; color: var(--sub); line-height: 1.6; margin: 48px 0; }
+.empty.small { margin: 20px 0; font-size: 14px; }
+.hint { color: var(--sub); font-size: 13px; margin: 8px 4px 16px; }
+
+/* 발주 내역 표 */
+.table-wrap { background: var(--card); border-radius: var(--radius); overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.order-table { width: 100%; border-collapse: collapse; font-size: 14px; min-width: 520px; }
+.order-table th {
+  background: #f9fafb; color: var(--sub); font-weight: 600; text-align: left;
+  padding: 10px 10px; border-bottom: 1px solid var(--line); white-space: nowrap;
+}
+.order-table td { padding: 12px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.order-table td.nowrap { white-space: nowrap; }
+.order-table td.memo { min-width: 120px; word-break: break-all; color: #333d4b; }
+.order-table tbody tr { cursor: pointer; }
+.order-table tbody tr:active { background: #f9fafb; }
+.order-table tbody tr.editing { background: #e8f3ff; }
+.order-table tbody tr:last-child td { border-bottom: 0; }
+
+/* 입력 폼 */
+.card { background: var(--card); border-radius: var(--radius); padding: 18px 16px; }
+.form { display: grid; gap: 14px; }
+.form-head h2 { margin: 0; font-size: 17px; }
+.form { scroll-margin-top: 90px; }
+.form.editing { outline: 2px solid var(--primary); }
+.section-title { margin: 22px 4px 10px; font-size: 16px; display: flex; justify-content: space-between; align-items: baseline; }
+.section-title small { color: var(--sub); font-weight: 400; font-size: 13px; }
+.field { display: grid; gap: 6px; }
+.field > span { font-size: 14px; color: var(--sub); font-weight: 600; display: flex; justify-content: space-between; }
+.field em { font-style: normal; font-weight: 400; }
+input[type=text], input[type=number], input[type=date], select, textarea {
+  width: 100%; font: inherit; font-size: 16px; /* 16px 이상이어야 아이폰에서 확대가 안 돼요 */
+  padding: 12px 12px; border: 1px solid var(--line); border-radius: 10px;
+  background: #fff; color: var(--text); min-height: 48px;
+  -webkit-appearance: none; appearance: none;
+}
+input[type=date] { display: block; }
+select {
+  background-image: linear-gradient(45deg, transparent 50%, #8b95a1 50%), linear-gradient(135deg, #8b95a1 50%, transparent 50%);
+  background-position: calc(100% - 18px) 50%, calc(100% - 13px) 50%;
+  background-size: 5px 5px; background-repeat: no-repeat; padding-right: 32px;
+}
+input:focus, select:focus, textarea:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px rgba(49,130,246,.15); }
+textarea { resize: vertical; min-height: 64px; }
+.field input + input, .field select + input { margin-top: 2px; }
+
+.qty-row { display: flex; gap: 8px; }
+.qty-row input { flex: 1; min-width: 0; }
+.segmented { display: flex; background: var(--bg); border-radius: 10px; padding: 4px; gap: 4px; }
+.segmented button {
+  border: 0; background: transparent; font: inherit; font-size: 15px; font-weight: 600;
+  padding: 0 16px; border-radius: 8px; color: var(--sub); cursor: pointer; min-height: 40px;
+}
+.segmented button.on { background: #fff; color: var(--text); box-shadow: 0 1px 3px rgba(0,0,0,.1); }
+
+.form-error { color: var(--danger); font-size: 14px; margin: 0; }
+.edit-actions { display: grid; grid-template-columns: 1fr 1fr 2fr; gap: 8px; }
+
+/* 팝업 */
+.modal { position: fixed; inset: 0; z-index: 20; background: rgba(0,0,0,.4); display: flex; align-items: center; justify-content: center; padding: 24px; }
+.modal-box { background: #fff; border-radius: 18px; padding: 22px 18px 16px; width: 100%; max-width: 380px; }
+.modal-box h3 { margin: 0 0 8px; font-size: 18px; }
+.modal-text { margin: 0 0 12px; color: var(--sub); font-size: 15px; line-height: 1.5; white-space: pre-line; }
+.modal-text:empty { display: none; }
+.modal-actions { display: flex; gap: 8px; margin-top: 14px; }
+.modal-actions .btn { flex: 1; }
+.modal-actions.vertical { flex-direction: column; }
+
+/* 알림 */
+.toast {
+  position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 90px); transform: translateX(-50%);
+  background: rgba(25,31,40,.92); color: #fff; padding: 12px 18px; border-radius: 12px; font-size: 15px; z-index: 30;
+  max-width: 90vw; text-align: center;
+}
+
+/* PDF 만들 때만 쓰는 화면 밖 영역 */
+#pdfStage { position: fixed; left: -10000px; top: 0; }
+.pdf-page {
+  width: 794px; height: 1123px; padding: 56px 48px; background: #fff; color: #111;
+  font-family: var(--font); box-sizing: border-box; display: flex; flex-direction: column;
+  letter-spacing: 0.01px; /* PDF에서 한글 띄어쓰기가 사라지지 않게 */
+}
+.pdf-head { display: flex; justify-content: space-between; align-items: flex-end; border-bottom: 2px solid #111; padding-bottom: 12px; margin-bottom: 18px; }
+.pdf-head h1 { margin: 0; font-size: 26px; }
+.pdf-head .sub { font-size: 13px; color: #555; text-align: right; line-height: 1.6; }
+.pdf-table { width: 100%; border-collapse: collapse; font-size: 13px; table-layout: fixed; }
+.pdf-table th { background: #f1f3f5; font-weight: 700; padding: 9px 8px; border: 1px solid #ccc; text-align: center; }
+.pdf-table td { padding: 9px 8px; border: 1px solid #ccc; text-align: center; overflow-wrap: anywhere; word-break: keep-all; vertical-align: middle; }
+.pdf-table td.memo { text-align: left; }
+.pdf-foot { margin-top: auto; text-align: center; font-size: 11px; color: #888; padding-top: 12px; }

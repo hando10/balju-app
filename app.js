@@ -1,0 +1,475 @@
+/* 발주 관리 앱 */
+(function () {
+  'use strict';
+
+  const ETC = '기타';
+
+  /* ---------- 저장소 ----------
+   * 지금은 이 기기(브라우저)에 저장해요.
+   * 나중에 여러 기기에서 같이 보려면 이 store 부분만 서버(Firebase 등)로 바꾸면 돼요.
+   */
+  const STORAGE_KEY = 'balju-data-v1';
+  const store = {
+    load() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        const data = raw ? JSON.parse(raw) : null;
+        if (data && Array.isArray(data.companies)) return data;
+      } catch (e) { console.error(e); }
+      return { companies: [] };
+    },
+    save(data) {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+    },
+  };
+
+  let db = store.load();
+  let currentId = null;     // 지금 보고 있는 상호
+  let editingRowId = null;  // 수정 중인 줄
+  let unit = UNITS[0];
+
+  const $ = (id) => document.getElementById(id);
+  const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const persist = () => store.save(db);
+  const current = () => db.companies.find((c) => c.id === currentId);
+
+  function todayKST() {
+    // 한국 시간 기준 오늘 날짜 (YYYY-MM-DD)
+    return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+  }
+
+  /* ---------- 알림 / 팝업 ---------- */
+  let toastTimer;
+  function toast(msg) {
+    const t = $('toast');
+    t.textContent = msg;
+    t.classList.remove('hidden');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => t.classList.add('hidden'), 2200);
+  }
+
+  // buttons: [{label, cls, value}], input: {value, placeholder} 또는 null
+  function modal({ title, text = '', input = null, buttons, vertical = false }) {
+    return new Promise((resolve) => {
+      $('modalTitle').textContent = title;
+      $('modalText').textContent = text;
+      const inp = $('modalInput');
+      inp.classList.toggle('hidden', !input);
+      if (input) { inp.value = input.value || ''; inp.placeholder = input.placeholder || ''; }
+      const box = $('modalActions');
+      box.className = 'modal-actions' + (vertical ? ' vertical' : '');
+      box.innerHTML = '';
+      const close = (v) => {
+        $('modal').classList.add('hidden');
+        document.removeEventListener('keydown', onKey);
+        resolve(v);
+      };
+      buttons.forEach((b) => {
+        const el = document.createElement('button');
+        el.type = 'button';
+        el.className = 'btn ' + (b.cls || '');
+        el.textContent = b.label;
+        el.onclick = () => close(b.value === 'input' ? inp.value.trim() : b.value);
+        box.appendChild(el);
+      });
+      const onKey = (e) => {
+        if (e.key === 'Enter' && input) { e.preventDefault(); close(inp.value.trim()); }
+        if (e.key === 'Escape') close(null);
+      };
+      document.addEventListener('keydown', onKey);
+      $('modal').onclick = (e) => { if (e.target.id === 'modal') close(null); };
+      $('modal').classList.remove('hidden');
+      if (input) setTimeout(() => inp.focus(), 50);
+    });
+  }
+  const confirmBox = (title, text, okLabel = '확인', okCls = 'primary') =>
+    modal({ title, text, buttons: [{ label: '취소', value: false }, { label: okLabel, cls: okCls, value: true }] });
+  const promptBox = (title, value = '', placeholder = '') =>
+    modal({ title, input: { value, placeholder }, buttons: [{ label: '취소', value: null }, { label: '확인', cls: 'primary', value: 'input' }] });
+
+  /* ---------- 화면 전환 ---------- */
+  function showHome() {
+    currentId = null;
+    $('detail').classList.add('hidden');
+    $('home').classList.remove('hidden');
+    renderHome();
+    window.scrollTo(0, 0);
+  }
+
+  function showDetail(id) {
+    currentId = id;
+    $('home').classList.add('hidden');
+    $('detail').classList.remove('hidden');
+    resetForm(true);
+    renderDetail();
+    window.scrollTo(0, 0);
+  }
+
+  /* ---------- 첫 화면: 상호 목록 ---------- */
+  function renderHome() {
+    const list = $('companyList');
+    const items = [...db.companies].sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+    list.innerHTML = items.map((c) => `
+      <li data-id="${c.id}">
+        <span class="name">${esc(c.name)}</span>
+        <span class="meta">${c.rows.length}건</span>
+        <span class="chev">›</span>
+      </li>`).join('');
+    $('emptyHome').classList.toggle('hidden', items.length > 0);
+  }
+
+  $('companyList').addEventListener('click', (e) => {
+    const li = e.target.closest('li[data-id]');
+    if (li) showDetail(li.dataset.id);
+  });
+
+  $('addCompanyBtn').addEventListener('click', async () => {
+    const name = await promptBox('새 상호 추가', '', '상호를 입력하세요');
+    if (!name) return;
+    if (db.companies.some((c) => c.name === name)) {
+      toast('이미 같은 이름의 상호가 있어요');
+      return;
+    }
+    const c = { id: uid(), name, rows: [], createdAt: Date.now(), updatedAt: Date.now() };
+    db.companies.push(c);
+    persist();
+    showDetail(c.id);
+  });
+
+  /* ---------- 상호 화면 ---------- */
+  function renderDetail() {
+    const c = current();
+    if (!c) return showHome();
+    $('companyTitle').textContent = c.name;
+    $('orderRows').innerHTML = c.rows.map((r) => `
+      <tr data-id="${r.id}" class="${r.id === editingRowId ? 'editing' : ''}">
+        <td class="nowrap">${esc(formatDate(r.date))}</td>
+        <td class="nowrap">${esc(r.orderer)}</td>
+        <td>${esc(r.item)}</td>
+        <td>${esc(r.color)}</td>
+        <td class="nowrap">${esc(r.qty)} ${esc(r.unit)}</td>
+        <td class="memo">${esc(r.memo)}</td>
+      </tr>`).join('');
+    $('rowCount').textContent = c.rows.length ? c.rows.length + '건' : '';
+    $('emptyRows').classList.toggle('hidden', c.rows.length > 0);
+    $('exportBtn').disabled = c.rows.length === 0;
+  }
+
+  function formatDate(d) {
+    // 2026-12-15 → 2026.12.15
+    return (d || '').replace(/-/g, '.');
+  }
+
+  $('backBtn').addEventListener('click', showHome);
+
+  $('companyMenuBtn').addEventListener('click', async () => {
+    const c = current();
+    const choice = await modal({
+      title: c.name, vertical: true,
+      buttons: [
+        { label: '상호 이름 바꾸기', value: 'rename' },
+        { label: '상호 삭제', cls: 'danger', value: 'delete' },
+        { label: '닫기', cls: '', value: null },
+      ],
+    });
+    if (choice === 'rename') {
+      const name = await promptBox('상호 이름 바꾸기', c.name);
+      if (!name || name === c.name) return;
+      if (db.companies.some((x) => x.name === name)) return toast('이미 같은 이름의 상호가 있어요');
+      c.name = name; c.updatedAt = Date.now(); persist(); renderDetail();
+      toast('이름을 바꿨어요');
+    } else if (choice === 'delete') {
+      const ok = await confirmBox('상호 삭제', `"${c.name}"과(와) 발주 내역 ${c.rows.length}건이 모두 지워져요.\n되돌릴 수 없어요.`, '삭제', 'danger');
+      if (!ok) return;
+      db.companies = db.companies.filter((x) => x.id !== c.id);
+      persist(); showHome(); toast('삭제했어요');
+    }
+  });
+
+  /* ---------- 입력 폼 ---------- */
+  function fillSelect(sel, values, placeholder) {
+    sel.innerHTML = `<option value="" disabled>${placeholder}</option>` +
+      values.map((v) => `<option value="${esc(v)}">${esc(v)}</option>`).join('');
+    sel.value = '';
+  }
+
+  function setupStaticOptions() {
+    fillSelect($('fOrderer'), ORDERERS, '발주자 선택');
+    fillSelect($('fItem'), [...Object.keys(ITEMS), ETC], '품목 선택');
+    $('fUnit').innerHTML = UNITS.map((u) => `<button type="button" data-unit="${esc(u)}">${esc(u)}</button>`).join('');
+    setUnit(UNITS[0]);
+  }
+
+  function setUnit(u) {
+    unit = u;
+    $('fUnit').querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.unit === u));
+  }
+  $('fUnit').addEventListener('click', (e) => {
+    const b = e.target.closest('button[data-unit]');
+    if (b) setUnit(b.dataset.unit);
+  });
+
+  function updateColorOptions() {
+    const item = $('fItem').value;
+    const colors = item && item !== ETC ? (ITEMS[item] || []) : [];
+    fillSelect($('fColor'), [...colors, ETC], item ? '색상 선택' : '품목을 먼저 고르세요');
+    $('fColor').disabled = !item;
+    // 품목이 '기타'면 색상도 직접 입력
+    if (item === ETC) $('fColor').value = ETC;
+    toggleEtc();
+  }
+
+  function toggleEtc() {
+    $('fItemEtc').classList.toggle('hidden', $('fItem').value !== ETC);
+    $('fColorEtc').classList.toggle('hidden', $('fColor').value !== ETC);
+  }
+
+  $('fItem').addEventListener('change', () => {
+    updateColorOptions();
+    if ($('fItem').value === ETC) $('fItemEtc').focus();
+  });
+  $('fColor').addEventListener('change', () => {
+    toggleEtc();
+    if ($('fColor').value === ETC) $('fColorEtc').focus();
+  });
+  $('fMemo').addEventListener('input', () => {
+    $('memoCount').textContent = `${$('fMemo').value.length}/200`;
+  });
+  // 수량은 숫자만
+  $('fQty').addEventListener('input', () => {
+    const v = $('fQty').value.replace(/[^0-9]/g, '');
+    if (v !== $('fQty').value) $('fQty').value = v;
+  });
+
+  function showError(msg) {
+    $('formError').textContent = msg;
+    $('formError').classList.toggle('hidden', !msg);
+  }
+
+  function readForm() {
+    const date = $('fDate').value;
+    const orderer = $('fOrderer').value;
+    const itemSel = $('fItem').value;
+    const item = itemSel === ETC ? $('fItemEtc').value.trim() : itemSel;
+    const colorSel = $('fColor').value;
+    const color = colorSel === ETC ? $('fColorEtc').value.trim() : colorSel;
+    const qtyStr = $('fQty').value.trim();
+    const memo = $('fMemo').value.slice(0, 200);
+
+    if (!date) return showError('일자를 입력하세요');
+    if (!orderer) return showError('발주자를 고르세요');
+    if (!itemSel) return showError('품목을 고르세요');
+    if (!item) return showError('품목을 직접 입력하세요');
+    if (!colorSel) return showError('색상을 고르세요');
+    if (!color) return showError('색상을 직접 입력하세요');
+    if (!/^\d+$/.test(qtyStr) || Number(qtyStr) <= 0) return showError('수량을 1 이상의 정수로 입력하세요');
+    showError('');
+    return { date, orderer, item, color, qty: Number(qtyStr), unit, memo };
+  }
+
+  // keepFields: 발주자/일자 등은 다음 입력을 위해 남겨둘지 여부
+  function resetForm(full) {
+    const keepDate = $('fDate').value;
+    const keepOrderer = $('fOrderer').value;
+    editingRowId = null;
+    $('orderForm').classList.remove('editing');
+    $('formTitle').textContent = '새 발주 입력';
+    $('addActions').classList.remove('hidden');
+    $('editActions').classList.add('hidden');
+    $('fDate').value = full || !keepDate ? todayKST() : keepDate;
+    $('fOrderer').value = full ? '' : keepOrderer;
+    $('fItem').value = '';
+    $('fItemEtc').value = '';
+    $('fColorEtc').value = '';
+    updateColorOptions();
+    $('fQty').value = '';
+    setUnit(UNITS[0]);
+    $('fMemo').value = '';
+    $('memoCount').textContent = '0/200';
+    showError('');
+  }
+
+  function loadRowIntoForm(r) {
+    editingRowId = r.id;
+    $('orderForm').classList.add('editing');
+    $('formTitle').textContent = '발주 내역 수정';
+    $('addActions').classList.add('hidden');
+    $('editActions').classList.remove('hidden');
+    $('fDate').value = r.date;
+    // 목록에 없는 값이면 직접 입력(기타)으로 보여줘요
+    if (ORDERERS.includes(r.orderer)) $('fOrderer').value = r.orderer;
+    else { $('fOrderer').insertAdjacentHTML('beforeend', `<option value="${esc(r.orderer)}">${esc(r.orderer)}</option>`); $('fOrderer').value = r.orderer; }
+    const knownItem = Object.prototype.hasOwnProperty.call(ITEMS, r.item);
+    $('fItem').value = knownItem ? r.item : ETC;
+    $('fItemEtc').value = knownItem ? '' : r.item;
+    updateColorOptions();
+    const knownColor = knownItem && ITEMS[r.item].includes(r.color);
+    $('fColor').value = knownColor ? r.color : ETC;
+    $('fColorEtc').value = knownColor ? '' : r.color;
+    toggleEtc();
+    $('fQty').value = r.qty;
+    setUnit(UNITS.includes(r.unit) ? r.unit : UNITS[0]);
+    $('fMemo').value = r.memo || '';
+    $('memoCount').textContent = `${(r.memo || '').length}/200`;
+    showError('');
+    renderDetail();
+    $('orderForm').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  $('orderRows').addEventListener('click', (e) => {
+    const tr = e.target.closest('tr[data-id]');
+    if (!tr) return;
+    const r = current().rows.find((x) => x.id === tr.dataset.id);
+    if (r) loadRowIntoForm(r);
+  });
+
+  $('orderForm').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const data = readForm();
+    if (!data) return;
+    const c = current();
+    if (editingRowId) {
+      const r = c.rows.find((x) => x.id === editingRowId);
+      Object.assign(r, data);
+      toast('수정했어요');
+      resetForm(false);
+    } else {
+      c.rows.push({ id: uid(), ...data });
+      toast('발주 내역에 추가했어요');
+      resetForm(false);
+    }
+    c.updatedAt = Date.now();
+    persist();
+    renderDetail();
+  });
+
+  $('cancelEditBtn').addEventListener('click', () => { resetForm(false); renderDetail(); });
+
+  $('deleteRowBtn').addEventListener('click', async () => {
+    const ok = await confirmBox('이 줄을 삭제할까요?', '삭제한 내역은 되돌릴 수 없어요.', '삭제', 'danger');
+    if (!ok) return;
+    const c = current();
+    c.rows = c.rows.filter((x) => x.id !== editingRowId);
+    c.updatedAt = Date.now();
+    persist();
+    resetForm(false);
+    renderDetail();
+    toast('삭제했어요');
+  });
+
+  /* ---------- PDF 변환 ---------- */
+  function pageHtml(c, rows, pageNo, pageCount) {
+    return `
+      <div class="pdf-page">
+        <div class="pdf-head">
+          <h1>${esc(c.name)}</h1>
+          <div class="sub">발주 내역 ${c.rows.length}건<br>출력일 ${esc(formatDate(todayKST()))}</div>
+        </div>
+        <table class="pdf-table">
+          <colgroup><col style="width:15%"><col style="width:11%"><col style="width:17%"><col style="width:15%"><col style="width:13%"><col style="width:29%"></colgroup>
+          <thead><tr><th>일자</th><th>발주자</th><th>품목</th><th>색상</th><th>수량</th><th>비고</th></tr></thead>
+          <tbody>${rows.map((r) => `
+            <tr>
+              <td>${esc(formatDate(r.date))}</td><td>${esc(r.orderer)}</td><td>${esc(r.item)}</td>
+              <td>${esc(r.color)}</td><td>${esc(r.qty)} ${esc(r.unit)}</td><td class="memo">${esc(r.memo)}</td>
+            </tr>`).join('')}
+          </tbody>
+        </table>
+        <div class="pdf-foot">${pageNo} / ${pageCount}</div>
+      </div>`;
+  }
+
+  // 줄 높이를 재서 한 페이지에 들어갈 만큼씩 나눠요 (줄이 페이지 중간에 잘리지 않게)
+  function paginate(c) {
+    const stage = $('pdfStage');
+    stage.innerHTML = pageHtml(c, c.rows, 1, 1);
+    const page = stage.querySelector('.pdf-page');
+    const table = stage.querySelector('.pdf-table');
+    const pageInner = page.clientHeight - 56 * 2;
+    const headH = stage.querySelector('.pdf-head').offsetHeight + 18;
+    const theadH = table.tHead.offsetHeight;
+    const footH = stage.querySelector('.pdf-foot').offsetHeight + 4;
+    const avail = pageInner - headH - theadH - footH;
+    const heights = [...table.tBodies[0].rows].map((tr) => tr.offsetHeight);
+    const pages = [];
+    let cur = [], used = 0;
+    c.rows.forEach((r, i) => {
+      if (cur.length && used + heights[i] > avail) { pages.push(cur); cur = []; used = 0; }
+      cur.push(r); used += heights[i];
+    });
+    if (cur.length) pages.push(cur);
+    return pages;
+  }
+
+  async function exportPdf() {
+    const c = current();
+    if (!c || !c.rows.length) return;
+    if (!window.jspdf || !window.html2canvas) return toast('PDF 기능을 불러오는 중이에요. 잠시 후 다시 눌러주세요');
+    const btn = $('exportBtn');
+    btn.disabled = true;
+    btn.textContent = 'PDF 만드는 중...';
+    const stage = $('pdfStage');
+    try {
+      const pages = paginate(c);
+      const { jsPDF } = window.jspdf;
+      const pdf = new jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait', compress: true });
+      for (let i = 0; i < pages.length; i++) {
+        stage.innerHTML = pageHtml(c, pages[i], i + 1, pages.length);
+        const canvas = await window.html2canvas(stage.firstElementChild, { scale: 2, backgroundColor: '#ffffff', logging: false });
+        if (i > 0) pdf.addPage();
+        pdf.addImage(canvas.toDataURL('image/jpeg', 0.92), 'JPEG', 0, 0, 210, 297);
+      }
+      const safeName = c.name.replace(/[\\/:*?"<>|]/g, '_');
+      const fileName = `${safeName}_발주내역_${todayKST()}.pdf`;
+      await savePdf(pdf, fileName);
+    } catch (err) {
+      console.error(err);
+      toast('PDF를 만들지 못했어요. 다시 시도해 주세요');
+    } finally {
+      stage.innerHTML = '';
+      btn.disabled = false;
+      btn.textContent = '변환하기 (PDF 저장)';
+    }
+  }
+
+  async function savePdf(pdf, fileName) {
+    const blob = pdf.output('blob');
+    const file = new File([blob], fileName, { type: 'application/pdf' });
+    const isTouch = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    // 아이폰: 공유 창을 열어 "파일에 저장"이나 카카오톡 등으로 보낼 수 있게 해요
+    if (isTouch && navigator.canShare && navigator.canShare({ files: [file] })) {
+      try {
+        await navigator.share({ files: [file], title: fileName });
+        return;
+      } catch (e) {
+        if (e && e.name === 'AbortError') return; // 사용자가 공유 창을 닫음
+        // PDF 만드는 데 시간이 걸려 공유 창이 막히면, 버튼을 한 번 더 눌러 열어요
+        const go = await modal({
+          title: 'PDF가 준비됐어요',
+          text: '아래 버튼을 누르면 "파일에 저장"하거나 다른 앱으로 보낼 수 있어요.',
+          buttons: [{ label: '닫기', value: false }, { label: '저장/공유', cls: 'primary', value: true }],
+        });
+        if (!go) return;
+        try { await navigator.share({ files: [file], title: fileName }); return; }
+        catch (e2) { if (e2 && e2.name === 'AbortError') return; }
+      }
+    }
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = fileName;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+    toast('PDF를 저장했어요');
+  }
+
+  $('exportBtn').addEventListener('click', exportPdf);
+
+  /* ---------- 시작 ---------- */
+  setupStaticOptions();
+  showHome();
+
+  if ('serviceWorker' in navigator && location.protocol === 'https:') {
+    navigator.serviceWorker.register('sw.js').catch(() => {});
+  }
+})();
