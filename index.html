@@ -33,16 +33,18 @@
             <input type="text" id="fCompanyNew" class="hidden" placeholder="새 상호를 입력하세요" maxlength="40">
           </div>
 
-          <label class="field">
-            <span>일자</span>
-            <input type="date" id="fDate" required>
-          </label>
-
-          <div class="field">
-            <span>발주자</span>
-            <select id="fOrderer" required></select>
-            <input type="text" id="fOrdererEtc" class="hidden" placeholder="발주자를 직접 입력하세요" maxlength="30">
+          <div class="field-row">
+            <label class="field">
+              <span>일자</span>
+              <input type="date" id="fDate" required>
+            </label>
+            <div class="field">
+              <span>발주자</span>
+              <select id="fOrderer" required></select>
+            </div>
           </div>
+          <input type="text" id="fOrdererEtc" class="hidden" placeholder="발주자를 직접 입력하세요" maxlength="30">
+
 
           <div class="field">
             <span>품목</span>
