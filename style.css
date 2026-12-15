@@ -273,3 +273,9 @@ tr.struck td {
 .pdf-table td { position: relative; }
 .pdf-struck td { color: #8b95a1; }
 .pdf-table .strike { position: absolute; left: 0; right: 0; top: 50%; height: 2px; margin-top: -1px; background: #f04452; }
+
+/* 번호 + 상호 한 줄 */
+.no-row { display: grid; grid-template-columns: 76px minmax(0, 1fr); gap: 8px; }
+.no-row .field { min-width: 0; }
+#fNo { text-align: center; padding-left: 6px; padding-right: 6px; }
+.company-list .no { color: var(--primary); font-weight: 700; }

@@ -137,12 +137,17 @@
   }
 
   /* ---------- 상호 목록 ---------- */
+  // 번호 순서대로 (번호가 없는 상호는 맨 뒤)
+  const byNumber = (a, b) => (a.no || 1e9) - (b.no || 1e9) || a.name.localeCompare(b.name, 'ko');
+  const sortedCompanies = () => [...db.companies].sort(byNumber);
+  const labelOf = (c) => (c.no ? `${c.no}. ${c.name}` : c.name);
+
   function renderCompanies() {
     const list = $('companyList');
-    const items = [...db.companies].sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+    const items = sortedCompanies();
     list.innerHTML = items.map((c) => `
       <li data-id="${c.id}">
-        <span class="name">${esc(c.name)}</span>
+        <span class="name">${c.no ? `<span class="no">${c.no}.</span> ` : ''}${esc(c.name)}</span>
         <span class="meta">${activeCount(c.rows)}건</span>
         <span class="chev">›</span>
       </li>`).join('');
@@ -168,7 +173,7 @@
         // 수정한 줄이 원래 줄 바로 아래에 오도록, 맨 처음 줄의 시각으로 정렬해요
         let root = r;
         while (root.editOf && byId[root.editOf]) root = byId[root.editOf];
-        const key = `${rowTime(root) || '00:00:00'}|${String(ci).padStart(4, '0')}|${String(i).padStart(6, '0')}`;
+        const key = `${rowTimeFull(root)}|${String(ci).padStart(4, '0')}|${String(i).padStart(6, '0')}`;
         (map[r.date] = map[r.date] || []).push({ c, r, key });
       });
     });
@@ -205,12 +210,12 @@
     $('calRows').innerHTML = list.map(({ c, r }) => `
       <tr data-company="${c.id}" class="${isStruck(r) ? 'struck' : ''}">
         <td class="nowrap">${esc(rowTime(r) || '-')}</td>
-        <td class="nowrap"><b>${esc(c.name)}</b></td>
-        <td class="nowrap">${esc(r.orderer)}</td>
+        <td class="nowrap"><b>${esc(labelOf(c))}</b></td>
         <td>${esc(r.item)}</td>
         <td>${esc(r.color)}</td>
         <td class="nowrap">${esc(r.qty)} ${esc(r.unit)}</td>
         <td class="memo">${rowTag(r)}${esc(r.memo)}</td>
+        <td class="nowrap">${esc(r.orderer)}</td>
       </tr>`).join('');
     $('calEmpty').classList.toggle('hidden', list.length > 0);
   }
@@ -239,19 +244,56 @@
   function fillCompanySelect(selectId) {
     const sel = $('fCompany');
     const prev = selectId || sel.value;
-    const items = [...db.companies].sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+    const items = sortedCompanies();
     sel.innerHTML = `<option value="" disabled>상호 선택</option>` +
-      items.map((c) => `<option value="${c.id}">${esc(c.name)}</option>`).join('') +
+      items.map((c) => `<option value="${c.id}">${esc(labelOf(c))}</option>`).join('') +
       `<option value="${NEW_COMPANY}">+ 새 상호 직접 입력</option>`;
     if (prev && (prev === NEW_COMPANY || items.some((c) => c.id === prev))) sel.value = prev;
     else sel.value = items.length ? '' : NEW_COMPANY; // 상호가 하나도 없으면 바로 입력 칸
     toggleCompanyNew();
+    fillNumberFromCompany();
+  }
+  // 등록된 상호를 고르면 그 상호의 번호를 자동으로 채워요
+  function fillNumberFromCompany() {
+    const c = db.companies.find((x) => x.id === $('fCompany').value);
+    if (c && c.no) $('fNo').value = c.no;
+    else if ($('fCompany').value === NEW_COMPANY || (c && !c.no)) $('fNo').value = '';
+  }
+  $('fNo').addEventListener('input', () => {
+    const v = $('fNo').value.replace(/[^0-9]/g, '');
+    if (v !== $('fNo').value) $('fNo').value = v;
+  });
+  // 번호를 먼저 쓰면 그 번호의 상호를 자동으로 골라요
+  $('fNo').addEventListener('change', () => {
+    const n = Number($('fNo').value);
+    const c = n && db.companies.find((x) => x.no === n);
+    if (c && $('fCompany').value !== c.id && !($('fCompany').value === NEW_COMPANY && $('fCompanyNew').value.trim())) {
+      $('fCompany').value = c.id;
+      toggleCompanyNew();
+    }
+  });
+
+  // 번호와 상호가 서로 맞는지 확인해요. 문제가 있으면 오류 문구를 돌려줘요.
+  function checkCompanyNumber() {
+    const n = Number($('fNo').value);
+    if (!$('fNo').value) return '번호를 입력하세요';
+    if (!Number.isInteger(n) || n < 1) return '번호는 1 이상의 숫자로 입력하세요';
+    const v = $('fCompany').value;
+    const c = v === NEW_COMPANY
+      ? db.companies.find((x) => x.name === $('fCompanyNew').value.trim())
+      : db.companies.find((x) => x.id === v);
+    const name = c ? c.name : $('fCompanyNew').value.trim();
+    if (c && c.no && c.no !== n) return `${c.name}는 이미 ${c.no}번으로 등록되어 있어요`;
+    const other = db.companies.find((x) => x.no === n && x !== c);
+    if (other) return `${n}번은 이미 ${other.name}로 등록되어 있어요`;
+    return '';
   }
   function toggleCompanyNew() {
     $('fCompanyNew').classList.toggle('hidden', $('fCompany').value !== NEW_COMPANY);
   }
   $('fCompany').addEventListener('change', () => {
     toggleCompanyNew();
+    fillNumberFromCompany();
     if ($('fCompany').value === NEW_COMPANY) $('fCompanyNew').focus();
   });
 
@@ -267,21 +309,26 @@
     }
     return c;
   }
+  function resolveCompanyWithNumber() {
+    const c = resolveCompany();
+    if (!c.no) c.no = Number($('fNo').value);
+    return c;
+  }
 
   /* ---------- 상호 화면 ---------- */
   function renderDetail() {
     const c = current();
     if (!c) return showTab('companies');
-    $('companyTitle').textContent = c.name;
+    $('companyTitle').textContent = labelOf(c);
     const rows = filteredRows(c);
     $('orderRows').innerHTML = rows.map((r) => `
       <tr data-id="${r.id}" class="${r.id === editingRowId ? 'editing' : ''} ${isStruck(r) ? 'struck' : ''}">
         <td class="nowrap">${esc(formatDate(r.date))}${rowTime(r) ? ` <span class="time">${esc(rowTime(r))}</span>` : ''}</td>
-        <td class="nowrap">${esc(r.orderer)}</td>
         <td>${esc(r.item)}</td>
         <td>${esc(r.color)}</td>
         <td class="nowrap">${esc(r.qty)} ${esc(r.unit)}</td>
         <td class="memo">${rowTag(r)}${esc(r.memo)}</td>
+        <td class="nowrap">${esc(r.orderer)}</td>
       </tr>`).join('');
     const filtered = rangeActive();
     const n = activeCount(rows), total = activeCount(c.rows);
@@ -322,15 +369,15 @@
   function rangeText() {
     const { start, end } = rangeBounds();
     if (!start && !end) return '';
-    const f = (v) => (v ? formatDate(v.slice(0, 10)) + ' ' + v.slice(11) : '');
+    const f = (v) => (v ? formatDate(v.slice(0, 10)) + ' ' + v.slice(11, 16) : '');
     return `${f(start) || '처음'} ~ ${f(end) || '현재'}`;
   }
 
   function syncRangeTexts() {
     $('rStartDateText').textContent = $('rStartDate').value ? formatDate($('rStartDate').value) : '처음부터';
     $('rEndDateText').textContent = $('rEndDate').value ? formatDate($('rEndDate').value) : '끝까지';
-    $('rStartTimeText').textContent = $('rStartDate').value ? normTime($('rStartTime').value, '00:00:00') : '시간';
-    $('rEndTimeText').textContent = $('rEndDate').value ? normTime($('rEndTime').value, '23:59:59') : '시간';
+    $('rStartTimeText').textContent = $('rStartDate').value ? normTime($('rStartTime').value, '00:00:00').slice(0, 5) : '시간';
+    $('rEndTimeText').textContent = $('rEndDate').value ? normTime($('rEndTime').value, '23:59:59').slice(0, 5) : '시간';
   }
   function clearRange() {
     RANGE_IDS.forEach((id) => { $(id).value = ''; });
@@ -388,10 +435,14 @@
   });
 
   // 발주 버튼을 누른 한국 시각 (예: 14:30:05)
-  function timeKST(ms) {
-    return new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Seoul', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false }).format(new Date(ms));
+  function timeKST(ms, withSec) {
+    const o = { timeZone: 'Asia/Seoul', hour: '2-digit', minute: '2-digit', hour12: false };
+    if (withSec) o.second = '2-digit';
+    return new Intl.DateTimeFormat('en-GB', o).format(new Date(ms));
   }
-  const rowTime = (r) => (r.createdAt ? timeKST(r.createdAt) : (r.time || ''));
+  // 화면에는 분까지만 보여줘요 (예: 14:30)
+  const rowTime = (r) => (r.createdAt ? timeKST(r.createdAt) : (r.time || '').slice(0, 5));
+  const rowTimeFull = (r) => (r.createdAt ? timeKST(r.createdAt, true) : normTime(r.time || '', '00:00:00'));
 
   /* 수정/삭제 기록
    *  - 수정하면 원래 줄은 그대로 두고 빨간 줄을 긋고(status: 'edited'), 바로 아래에 수정한 줄을 새로 만들어요(editOf).
@@ -425,11 +476,22 @@
     const choice = await modal({
       title: c.name, vertical: true,
       buttons: [
+        { label: '번호 바꾸기', value: 'number' },
         { label: '상호 이름 바꾸기', value: 'rename' },
         { label: '상호 삭제', cls: 'danger', value: 'delete' },
         { label: '닫기', cls: '', value: null },
       ],
     });
+    if (choice === 'number') {
+      const v = await promptBox(`${c.name} 번호 바꾸기`, c.no ? String(c.no) : '', '숫자를 입력하세요');
+      if (v == null || v === '') return;
+      const n = Number(v);
+      if (!Number.isInteger(n) || n < 1) return toast('번호는 1 이상의 숫자로 입력하세요');
+      const other = db.companies.find((x) => x.no === n && x !== c);
+      if (other) return toast(`${n}번은 이미 ${other.name}로 등록되어 있어요`);
+      c.no = n; persist(); renderDetail(); fillCompanySelect();
+      return toast(`${n}번으로 바꿨어요`);
+    }
     if (choice === 'rename') {
       const name = await promptBox('상호 이름 바꾸기', c.name);
       if (!name || name === c.name) return;
@@ -523,6 +585,8 @@
     if (!editingRowId) {
       if (!$('fCompany').value) return showError('상호를 고르세요');
       if ($('fCompany').value === NEW_COMPANY && !$('fCompanyNew').value.trim()) return showError('새 상호를 입력하세요');
+      const noErr = checkCompanyNumber();
+      if (noErr) return showError(noErr);
     }
     if (!date) return showError('일자를 입력하세요');
     if (!ordererSel) return showError('발주자를 고르세요');
@@ -624,7 +688,7 @@
       closeDetailEdit();
       toast('수정했어요. 원래 줄에는 빨간 줄이 그어져요');
     } else {
-      const c = resolveCompany();
+      const c = resolveCompanyWithNumber();
       c.rows.push({ id: uid(), ...data, createdAt: Date.now() });
       c.updatedAt = Date.now();
       persist();
@@ -666,13 +730,13 @@
           <div class="sub">${c.range ? `기간 ${esc(c.range)}<br>` : ''}발주 내역 ${activeCount(c.rows)}건<br>출력일 ${esc(formatDate(todayKST()))}</div>
         </div>
         <table class="pdf-table">
-          <colgroup><col style="width:24%"><col style="width:11%"><col style="width:15%"><col style="width:13%"><col style="width:12%"><col style="width:25%"></colgroup>
-          <thead><tr><th>일자</th><th>발주자</th><th>품목</th><th>색상</th><th>수량</th><th>비고</th></tr></thead>
+          <colgroup><col style="width:21%"><col style="width:15%"><col style="width:13%"><col style="width:12%"><col style="width:27%"><col style="width:12%"></colgroup>
+          <thead><tr><th>일자</th><th>품목</th><th>색상</th><th>수량</th><th>비고</th><th>발주자</th></tr></thead>
           <tbody>${rows.map((r) => `
             <tr class="${isStruck(r) ? 'pdf-struck' : ''}">${[
               [`${esc(formatDate(r.date))}${rowTime(r) ? ' ' + esc(rowTime(r)) : ''}`, 'style="white-space:nowrap"'],
-              [esc(r.orderer)], [esc(r.item)], [esc(r.color)], [`${esc(r.qty)} ${esc(r.unit)}`],
-              [rowTag(r) + esc(r.memo), 'class="memo"'],
+              [esc(r.item)], [esc(r.color)], [`${esc(r.qty)} ${esc(r.unit)}`],
+              [rowTag(r) + esc(r.memo), 'class="memo"'], [esc(r.orderer)],
             ].map(([html, attr]) => `<td ${attr || ''}>${html}${isStruck(r) ? '<i class="strike"></i>' : ''}</td>`).join('')}
             </tr>`).join('')}
           </tbody>

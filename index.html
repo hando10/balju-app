@@ -12,7 +12,7 @@
   <link rel="manifest" href="manifest.json">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <link rel="icon" type="image/png" href="icons/icon-192.png">
-  <link rel="stylesheet" href="style.css?v=14">
+  <link rel="stylesheet" href="style.css?v=15">
 </head>
 <body>
   <!-- 첫 화면: 새 발주 입력 -->
@@ -44,8 +44,16 @@
           <input type="text" id="fOrdererEtc" class="hidden" placeholder="발주자를 직접 입력하세요" maxlength="30">
 
           <div class="field" id="companyField">
-            <span>상호</span>
-            <select id="fCompany"></select>
+            <div class="no-row">
+              <label class="field">
+                <span>번호</span>
+                <input type="text" id="fNo" inputmode="numeric" pattern="[0-9]*" maxlength="4" placeholder="번호">
+              </label>
+              <div class="field">
+                <span>상호</span>
+                <select id="fCompany"></select>
+              </div>
+            </div>
             <input type="text" id="fCompanyNew" class="hidden" placeholder="새 상호를 입력하세요" maxlength="40">
           </div>
 
@@ -120,7 +128,7 @@
       <div class="table-wrap">
         <table class="order-table">
           <thead>
-            <tr><th>시간</th><th>상호</th><th>발주자</th><th>품목</th><th>색상</th><th>수량</th><th>비고</th></tr>
+            <tr><th>시간</th><th>상호</th><th>품목</th><th>색상</th><th>수량</th><th>비고</th><th>발주자</th></tr>
           </thead>
           <tbody id="calRows"></tbody>
         </table>
@@ -161,12 +169,12 @@
         <div class="range-row">
           <span class="range-label">시작</span>
           <div class="date-box"><span id="rStartDateText" class="date-text"></span><input type="date" id="rStartDate" aria-label="시작 날짜"></div>
-          <div class="date-box"><span id="rStartTimeText" class="date-text"></span><input type="time" id="rStartTime" step="1" aria-label="시작 시간"></div>
+          <div class="date-box"><span id="rStartTimeText" class="date-text"></span><input type="time" id="rStartTime" aria-label="시작 시간"></div>
         </div>
         <div class="range-row">
           <span class="range-label">끝</span>
           <div class="date-box"><span id="rEndDateText" class="date-text"></span><input type="date" id="rEndDate" aria-label="끝 날짜"></div>
-          <div class="date-box"><span id="rEndTimeText" class="date-text"></span><input type="time" id="rEndTime" step="1" aria-label="끝 시간"></div>
+          <div class="date-box"><span id="rEndTimeText" class="date-text"></span><input type="time" id="rEndTime" aria-label="끝 시간"></div>
         </div>
         <p class="range-hint">고른 기간의 내역만 보이고, PDF/PNG도 그 내역만 변환돼요.</p>
       </div>
@@ -174,7 +182,7 @@
       <div class="table-wrap">
         <table class="order-table">
           <thead>
-            <tr><th>일자</th><th>발주자</th><th>품목</th><th>색상</th><th>수량</th><th>비고</th></tr>
+            <tr><th>일자</th><th>품목</th><th>색상</th><th>수량</th><th>비고</th><th>발주자</th></tr>
           </thead>
           <tbody id="orderRows"></tbody>
         </table>
@@ -203,9 +211,9 @@
   <div id="toast" class="toast hidden"></div>
   <div id="pdfStage" aria-hidden="true"></div>
 
-  <script src="data.js?v=14"></script>
+  <script src="data.js?v=15"></script>
   <script src="vendor/html2canvas.min.js" defer></script>
   <script src="vendor/jspdf.umd.min.js" defer></script>
-  <script src="app.js?v=14" defer></script>
+  <script src="app.js?v=15" defer></script>
 </body>
 </html>
