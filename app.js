@@ -137,9 +137,8 @@
   }
 
   /* ---------- 상호 목록 ---------- */
-  // 번호 순서대로 (번호가 없는 상호는 맨 뒤)
-  const byNumber = (a, b) => (a.no || 1e9) - (b.no || 1e9) || a.name.localeCompare(b.name, 'ko');
-  const sortedCompanies = () => [...db.companies].sort(byNumber);
+  // 처음 발주를 넣은 순서대로 (먼저 넣은 것이 위)
+  const sortedCompanies = () => [...db.companies].sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
   const labelOf = (c) => (c.no ? `${c.no}. ${c.name}` : c.name);
 
   function renderCompanies() {
@@ -240,52 +239,38 @@
     if (tr) showDetail(tr.dataset.company);
   });
 
-  /* ---------- 상호 선택 칸 ---------- */
-  function fillCompanySelect(selectId) {
-    const sel = $('fCompany');
-    const prev = selectId || sel.value;
-    const items = sortedCompanies();
-    sel.innerHTML = `<option value="" disabled>상호 선택</option>` +
-      items.map((c) => `<option value="${c.id}">${esc(labelOf(c))}</option>`).join('') +
-      `<option value="${NEW_COMPANY}">+ 새 상호 직접 입력</option>`;
-    if (prev && (prev === NEW_COMPANY || items.some((c) => c.id === prev))) sel.value = prev;
-    else sel.value = items.length ? '' : NEW_COMPANY; // 상호가 하나도 없으면 바로 입력 칸
-    toggleCompanyNew();
-    fillNumberFromCompany();
+  /* ---------- 상호 선택 칸 ----------
+   * 상호 목록의 한 칸은 "번호 + 상호" 조합이에요. 1. XX 와 2. XX 는 서로 다른 주문이에요.
+   * 상호 선택 칸에는 상호 이름만 나오고, 번호는 직접 입력해요.
+   */
+  const sameEntry = (c, no, name) => c.name === name && (c.no || null) === (no || null);
+  const findEntry = (no, name) => db.companies.find((c) => sameEntry(c, no, name));
+
+  function companyNames() {
+    const seen = new Set();
+    return sortedCompanies().map((c) => c.name).filter((n) => !seen.has(n) && seen.add(n));
   }
-  // 등록된 상호를 고르면 그 상호의 번호를 자동으로 채워요
-  function fillNumberFromCompany() {
-    const c = db.companies.find((x) => x.id === $('fCompany').value);
-    if (c && c.no) $('fNo').value = c.no;
-    else if ($('fCompany').value === NEW_COMPANY || (c && !c.no)) $('fNo').value = '';
+
+  function fillCompanySelect(selectName) {
+    const sel = $('fCompany');
+    const prev = selectName || sel.value;
+    const names = companyNames();
+    sel.innerHTML = `<option value="" disabled>상호 선택</option>` +
+      names.map((n) => `<option value="${esc(n)}">${esc(n)}</option>`).join('') +
+      `<option value="${NEW_COMPANY}">+ 새 상호 직접 입력</option>`;
+    if (prev && (prev === NEW_COMPANY || names.includes(prev))) sel.value = prev;
+    else sel.value = names.length ? '' : NEW_COMPANY; // 상호가 하나도 없으면 바로 입력 칸
+    toggleCompanyNew();
   }
   $('fNo').addEventListener('input', () => {
     const v = $('fNo').value.replace(/[^0-9]/g, '');
     if (v !== $('fNo').value) $('fNo').value = v;
   });
-  // 번호를 먼저 쓰면 그 번호의 상호를 자동으로 골라요
-  $('fNo').addEventListener('change', () => {
-    const n = Number($('fNo').value);
-    const c = n && db.companies.find((x) => x.no === n);
-    if (c && $('fCompany').value !== c.id && !($('fCompany').value === NEW_COMPANY && $('fCompanyNew').value.trim())) {
-      $('fCompany').value = c.id;
-      toggleCompanyNew();
-    }
-  });
 
-  // 번호와 상호가 서로 맞는지 확인해요. 문제가 있으면 오류 문구를 돌려줘요.
   function checkCompanyNumber() {
     const n = Number($('fNo').value);
     if (!$('fNo').value) return '번호를 입력하세요';
     if (!Number.isInteger(n) || n < 1) return '번호는 1 이상의 숫자로 입력하세요';
-    const v = $('fCompany').value;
-    const c = v === NEW_COMPANY
-      ? db.companies.find((x) => x.name === $('fCompanyNew').value.trim())
-      : db.companies.find((x) => x.id === v);
-    const name = c ? c.name : $('fCompanyNew').value.trim();
-    if (c && c.no && c.no !== n) return `${c.name}는 이미 ${c.no}번으로 등록되어 있어요`;
-    const other = db.companies.find((x) => x.no === n && x !== c);
-    if (other) return `${n}번은 이미 ${other.name}로 등록되어 있어요`;
     return '';
   }
   function toggleCompanyNew() {
@@ -293,25 +278,19 @@
   }
   $('fCompany').addEventListener('change', () => {
     toggleCompanyNew();
-    fillNumberFromCompany();
     if ($('fCompany').value === NEW_COMPANY) $('fCompanyNew').focus();
   });
 
-  // 선택/입력한 상호를 찾고, 새 이름이면 만들어요
-  function resolveCompany() {
+  // 번호 + 상호로 찾고, 처음이면 새로 만들어요
+  function resolveCompanyWithNumber() {
     const v = $('fCompany').value;
-    if (v && v !== NEW_COMPANY) return db.companies.find((c) => c.id === v);
-    const name = $('fCompanyNew').value.trim();
-    let c = db.companies.find((x) => x.name === name);
+    const name = v === NEW_COMPANY ? $('fCompanyNew').value.trim() : v;
+    const no = Number($('fNo').value);
+    let c = findEntry(no, name);
     if (!c) {
-      c = { id: uid(), name, rows: [], createdAt: Date.now(), updatedAt: Date.now() };
+      c = { id: uid(), no, name, rows: [], createdAt: Date.now(), updatedAt: Date.now() };
       db.companies.push(c);
     }
-    return c;
-  }
-  function resolveCompanyWithNumber() {
-    const c = resolveCompany();
-    if (!c.no) c.no = Number($('fNo').value);
     return c;
   }
 
@@ -487,15 +466,15 @@
       if (v == null || v === '') return;
       const n = Number(v);
       if (!Number.isInteger(n) || n < 1) return toast('번호는 1 이상의 숫자로 입력하세요');
-      const other = db.companies.find((x) => x.no === n && x !== c);
-      if (other) return toast(`${n}번은 이미 ${other.name}로 등록되어 있어요`);
+      const other = db.companies.find((x) => x !== c && sameEntry(x, n, c.name));
+      if (other) return toast(`${n}. ${c.name}이(가) 이미 있어요`);
       c.no = n; persist(); renderDetail(); fillCompanySelect();
       return toast(`${n}번으로 바꿨어요`);
     }
     if (choice === 'rename') {
       const name = await promptBox('상호 이름 바꾸기', c.name);
       if (!name || name === c.name) return;
-      if (db.companies.some((x) => x.name === name)) return toast('이미 같은 이름의 상호가 있어요');
+      if (db.companies.some((x) => x !== c && sameEntry(x, c.no, name))) return toast(`${labelOf({ no: c.no, name })}이(가) 이미 있어요`);
       c.name = name; c.updatedAt = Date.now(); persist(); renderDetail(); fillCompanySelect();
       toast('이름을 바꿨어요');
     } else if (choice === 'delete') {
@@ -693,9 +672,9 @@
       c.updatedAt = Date.now();
       persist();
       resetForm(false);
-      fillCompanySelect(c.id); // 같은 상호로 이어서 입력할 수 있게 남겨둬요
+      fillCompanySelect(c.name); // 같은 상호와 번호로 이어서 입력할 수 있게 남겨둬요
       $('fCompanyNew').value = '';
-      toast(`"${c.name}"에 발주했어요 (총 ${activeCount(c.rows)}건)`);
+      toast(`"${labelOf(c)}"에 발주했어요 (총 ${activeCount(c.rows)}건)`);
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
   });
