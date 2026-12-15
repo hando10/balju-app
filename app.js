@@ -143,7 +143,7 @@
     list.innerHTML = items.map((c) => `
       <li data-id="${c.id}">
         <span class="name">${esc(c.name)}</span>
-        <span class="meta">${c.rows.length}건</span>
+        <span class="meta">${activeCount(c.rows)}건</span>
         <span class="chev">›</span>
       </li>`).join('');
     $('emptyHome').classList.toggle('hidden', items.length > 0);
@@ -162,9 +162,16 @@
 
   function ordersByDate() {
     const map = {};
-    db.companies.forEach((c) => c.rows.forEach((r) => {
-      (map[r.date] = map[r.date] || []).push({ c, r });
-    }));
+    db.companies.forEach((c, ci) => {
+      const byId = Object.fromEntries(c.rows.map((r) => [r.id, r]));
+      c.rows.forEach((r, i) => {
+        // 수정한 줄이 원래 줄 바로 아래에 오도록, 맨 처음 줄의 시각으로 정렬해요
+        let root = r;
+        while (root.editOf && byId[root.editOf]) root = byId[root.editOf];
+        const key = `${rowTime(root) || '00:00:00'}|${String(ci).padStart(4, '0')}|${String(i).padStart(6, '0')}`;
+        (map[r.date] = map[r.date] || []).push({ c, r, key });
+      });
+    });
     return map;
   }
 
@@ -181,7 +188,7 @@
     for (let i = 0; i < first; i++) html += '<span class="cal-day empty"></span>';
     for (let d = 1; d <= days; d++) {
       const ymd = `${calMonth}-${String(d).padStart(2, '0')}`;
-      const n = (map[ymd] || []).length;
+      const n = activeCount((map[ymd] || []).map((x) => x.r));
       const dow = (first + d - 1) % 7;
       const cls = ['cal-day', dow === 0 ? 'sun' : '', dow === 6 ? 'sat' : '', ymd === today ? 'today' : '', ymd === calSelected ? 'selected' : '', n ? 'has' : ''].join(' ');
       html += `<button type="button" class="${cls}" data-date="${ymd}"><span class="num">${d}</span>${n ? `<span class="cnt">${n}건</span>` : ''}</button>`;
@@ -193,17 +200,17 @@
   function renderCalendarDay(map) {
     const list = ((map || ordersByDate())[calSelected] || [])
       .slice()
-      .sort((a, b) => (rowTime(a.r) || '').localeCompare(rowTime(b.r) || ''));
-    $('calDayTitle').textContent = `${formatDate(calSelected)} 발주 ${list.length}건`;
+      .sort((a, b) => a.key.localeCompare(b.key));
+    $('calDayTitle').textContent = `${formatDate(calSelected)} 발주 ${activeCount(list.map((x) => x.r))}건`;
     $('calRows').innerHTML = list.map(({ c, r }) => `
-      <tr data-company="${c.id}">
+      <tr data-company="${c.id}" class="${isStruck(r) ? 'struck' : ''}">
         <td class="nowrap">${esc(rowTime(r) || '-')}</td>
         <td class="nowrap"><b>${esc(c.name)}</b></td>
         <td class="nowrap">${esc(r.orderer)}</td>
         <td>${esc(r.item)}</td>
         <td>${esc(r.color)}</td>
         <td class="nowrap">${esc(r.qty)} ${esc(r.unit)}</td>
-        <td class="memo">${esc(r.memo)}</td>
+        <td class="memo">${rowTag(r)}${esc(r.memo)}</td>
       </tr>`).join('');
     $('calEmpty').classList.toggle('hidden', list.length > 0);
   }
@@ -268,16 +275,17 @@
     $('companyTitle').textContent = c.name;
     const rows = filteredRows(c);
     $('orderRows').innerHTML = rows.map((r) => `
-      <tr data-id="${r.id}" class="${r.id === editingRowId ? 'editing' : ''}">
+      <tr data-id="${r.id}" class="${r.id === editingRowId ? 'editing' : ''} ${isStruck(r) ? 'struck' : ''}">
         <td class="nowrap">${esc(formatDate(r.date))}${rowTime(r) ? ` <span class="time">${esc(rowTime(r))}</span>` : ''}</td>
         <td class="nowrap">${esc(r.orderer)}</td>
         <td>${esc(r.item)}</td>
         <td>${esc(r.color)}</td>
         <td class="nowrap">${esc(r.qty)} ${esc(r.unit)}</td>
-        <td class="memo">${esc(r.memo)}</td>
+        <td class="memo">${rowTag(r)}${esc(r.memo)}</td>
       </tr>`).join('');
     const filtered = rangeActive();
-    $('rowCount').textContent = filtered ? `${rows.length}건 / 전체 ${c.rows.length}건` : (c.rows.length ? c.rows.length + '건' : '');
+    const n = activeCount(rows), total = activeCount(c.rows);
+    $('rowCount').textContent = filtered ? `${n}건 / 전체 ${total}건` : (c.rows.length ? total + '건' : '');
     $('emptyRows').textContent = filtered && c.rows.length ? '이 기간에 발주한 내역이 없어요.' : '아직 발주 내역이 없어요.';
     $('emptyRows').classList.toggle('hidden', rows.length > 0);
     $('exportBtn').disabled = $('pngBtn').disabled = rows.length === 0;
@@ -385,6 +393,19 @@
   }
   const rowTime = (r) => (r.createdAt ? timeKST(r.createdAt) : (r.time || ''));
 
+  /* 수정/삭제 기록
+   *  - 수정하면 원래 줄은 그대로 두고 빨간 줄을 긋고(status: 'edited'), 바로 아래에 수정한 줄을 새로 만들어요(editOf).
+   *  - 삭제하면 줄을 지우지 않고 빨간 줄을 그어 둬요(status: 'deleted').
+   */
+  const isStruck = (r) => r.status === 'edited' || r.status === 'deleted';
+  const activeCount = (rows) => rows.filter((r) => !isStruck(r)).length;
+  function rowTag(r) {
+    if (r.status === 'deleted') return '<span class="tag del">삭제</span>';
+    if (r.status === 'edited') return '<span class="tag old">수정 전</span>';
+    if (r.editOf) return '<span class="tag new">수정</span>';
+    return '';
+  }
+
   // 일자 칸은 휴대폰 언어 설정과 상관없이 연.월.일로 보여줘요
   function syncDateText() {
     $('fDateText').textContent = formatDate($('fDate').value) || '날짜 선택';
@@ -416,7 +437,7 @@
       c.name = name; c.updatedAt = Date.now(); persist(); renderDetail(); fillCompanySelect();
       toast('이름을 바꿨어요');
     } else if (choice === 'delete') {
-      const ok = await confirmBox('상호 삭제', `"${c.name}"과(와) 발주 내역 ${c.rows.length}건이 모두 지워져요.\n되돌릴 수 없어요.`, '삭제', 'danger');
+      const ok = await confirmBox('상호 삭제', `"${c.name}"과(와) 발주 내역 ${activeCount(c.rows)}건이 모두 지워져요.\n되돌릴 수 없어요.`, '삭제', 'danger');
       if (!ok) return;
       db.companies = db.companies.filter((x) => x.id !== c.id);
       persist(); showTab('companies'); toast('삭제했어요');
@@ -576,7 +597,10 @@
     const tr = e.target.closest('tr[data-id]');
     if (!tr) return;
     const r = current().rows.find((x) => x.id === tr.dataset.id);
-    if (r) loadRowIntoForm(r);
+    if (!r) return;
+    if (r.status === 'edited') return toast('이미 수정된 줄이에요. 아래 새 줄을 눌러 수정하세요');
+    if (r.status === 'deleted') return toast('삭제된 줄이에요');
+    loadRowIntoForm(r);
   });
 
   $('orderForm').addEventListener('submit', (e) => {
@@ -585,12 +609,20 @@
     if (!data) return;
     if (editingRowId) {
       const c = current();
-      const r = c.rows.find((x) => x.id === editingRowId);
-      Object.assign(r, data);
-      c.updatedAt = Date.now();
+      const idx = c.rows.findIndex((x) => x.id === editingRowId);
+      const r = c.rows[idx];
+      const same = ['date', 'orderer', 'item', 'color', 'qty', 'unit', 'memo'].every((k) => String(r[k] ?? '') === String(data[k] ?? ''));
+      if (same) return toast('바뀐 내용이 없어요');
+      const now = Date.now();
+      const newRow = { id: uid(), ...data, createdAt: now, editOf: r.id };
+      r.status = 'edited';
+      r.replacedBy = newRow.id;
+      r.changedAt = now;
+      c.rows.splice(idx + 1, 0, newRow); // 원래 줄 바로 아래에 새 줄
+      c.updatedAt = now;
       persist();
       closeDetailEdit();
-      toast('수정했어요');
+      toast('수정했어요. 원래 줄에는 빨간 줄이 그어져요');
     } else {
       const c = resolveCompany();
       c.rows.push({ id: uid(), ...data, createdAt: Date.now() });
@@ -599,7 +631,7 @@
       resetForm(false);
       fillCompanySelect(c.id); // 같은 상호로 이어서 입력할 수 있게 남겨둬요
       $('fCompanyNew').value = '';
-      toast(`"${c.name}"에 발주했어요 (총 ${c.rows.length}건)`);
+      toast(`"${c.name}"에 발주했어요 (총 ${activeCount(c.rows)}건)`);
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
   });
@@ -613,10 +645,12 @@
   $('cancelEditBtn').addEventListener('click', closeDetailEdit);
 
   $('deleteRowBtn').addEventListener('click', async () => {
-    const ok = await confirmBox('이 줄을 삭제할까요?', '삭제한 내역은 되돌릴 수 없어요.', '삭제', 'danger');
+    const ok = await confirmBox('이 줄을 삭제할까요?', '줄은 남아 있고 빨간 줄이 그어져 삭제 표시가 돼요.\n되돌릴 수 없어요.', '삭제', 'danger');
     if (!ok) return;
     const c = current();
-    c.rows = c.rows.filter((x) => x.id !== editingRowId);
+    const r = c.rows.find((x) => x.id === editingRowId);
+    r.status = 'deleted';
+    r.changedAt = Date.now();
     c.updatedAt = Date.now();
     persist();
     closeDetailEdit();
@@ -629,15 +663,17 @@
       <div class="pdf-page">
         <div class="pdf-head">
           <h1>${esc(c.name)}</h1>
-          <div class="sub">${c.range ? `기간 ${esc(c.range)}<br>` : ''}발주 내역 ${c.rows.length}건<br>출력일 ${esc(formatDate(todayKST()))}</div>
+          <div class="sub">${c.range ? `기간 ${esc(c.range)}<br>` : ''}발주 내역 ${activeCount(c.rows)}건<br>출력일 ${esc(formatDate(todayKST()))}</div>
         </div>
         <table class="pdf-table">
           <colgroup><col style="width:24%"><col style="width:11%"><col style="width:15%"><col style="width:13%"><col style="width:12%"><col style="width:25%"></colgroup>
           <thead><tr><th>일자</th><th>발주자</th><th>품목</th><th>색상</th><th>수량</th><th>비고</th></tr></thead>
           <tbody>${rows.map((r) => `
-            <tr>
-              <td style="white-space:nowrap">${esc(formatDate(r.date))}${rowTime(r) ? ' ' + esc(rowTime(r)) : ''}</td><td>${esc(r.orderer)}</td><td>${esc(r.item)}</td>
-              <td>${esc(r.color)}</td><td>${esc(r.qty)} ${esc(r.unit)}</td><td class="memo">${esc(r.memo)}</td>
+            <tr class="${isStruck(r) ? 'pdf-struck' : ''}">${[
+              [`${esc(formatDate(r.date))}${rowTime(r) ? ' ' + esc(rowTime(r)) : ''}`, 'style="white-space:nowrap"'],
+              [esc(r.orderer)], [esc(r.item)], [esc(r.color)], [`${esc(r.qty)} ${esc(r.unit)}`],
+              [rowTag(r) + esc(r.memo), 'class="memo"'],
+            ].map(([html, attr]) => `<td ${attr || ''}>${html}${isStruck(r) ? '<i class="strike"></i>' : ''}</td>`).join('')}
             </tr>`).join('')}
           </tbody>
         </table>

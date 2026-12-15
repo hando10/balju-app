@@ -260,3 +260,16 @@ textarea { resize: vertical; min-height: 64px; }
 .cal-day:not(.selected):active { background: var(--bg); }
 .cal-grid { grid-auto-rows: 56px; }
 @media (min-width: 600px) { .cal-grid { grid-auto-rows: 64px; } }
+
+/* 수정/삭제된 줄: 줄 전체에 빨간 선 */
+tr.struck td {
+  color: #8b95a1;
+  background-image: linear-gradient(to bottom, transparent calc(50% - 1px), #f04452 calc(50% - 1px), #f04452 calc(50% + 1px), transparent calc(50% + 1px));
+}
+.tag { display: inline-block; font-size: 11px; font-weight: 700; padding: 1px 6px; border-radius: 6px; margin-right: 4px; vertical-align: 1px; white-space: nowrap; }
+.tag.del, .tag.old { background: #ffeeee; color: #f04452; }
+.tag.new { background: #e8f3ff; color: #3182f6; }
+/* PDF/PNG용 빨간 선 (이미지 변환에서도 깔끔하게 나오도록 선을 따로 그려요) */
+.pdf-table td { position: relative; }
+.pdf-struck td { color: #8b95a1; }
+.pdf-table .strike { position: absolute; left: 0; right: 0; top: 50%; height: 2px; margin-top: -1px; background: #f04452; }
