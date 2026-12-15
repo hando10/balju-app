@@ -93,7 +93,7 @@
   let tab = 'entry';
 
   function hideAll() {
-    ['entry', 'companies', 'detail'].forEach((id) => $(id).classList.add('hidden'));
+    ['entry', 'companies', 'calendar', 'detail'].forEach((id) => $(id).classList.add('hidden'));
   }
 
   // 아래 탭: 발주 입력 / 상호 목록
@@ -109,6 +109,8 @@
       $('orderForm').classList.remove('hidden');
       if (editingRowId) resetForm(false);
       fillCompanySelect();
+    } else if (name === 'calendar') {
+      renderCalendar();
     } else {
       renderCompanies();
     }
@@ -150,6 +152,80 @@
   $('companyList').addEventListener('click', (e) => {
     const li = e.target.closest('li[data-id]');
     if (li) showDetail(li.dataset.id);
+  });
+
+  /* ---------- 달력 ----------
+   * 날짜는 발주 입력 때 고른 "일자" 기준이에요.
+   */
+  let calMonth = null;   // 'YYYY-MM'
+  let calSelected = null; // 'YYYY-MM-DD'
+
+  function ordersByDate() {
+    const map = {};
+    db.companies.forEach((c) => c.rows.forEach((r) => {
+      (map[r.date] = map[r.date] || []).push({ c, r });
+    }));
+    return map;
+  }
+
+  function renderCalendar() {
+    const today = todayKST();
+    if (!calMonth) calMonth = today.slice(0, 7);
+    if (!calSelected) calSelected = today;
+    const [y, m] = calMonth.split('-').map(Number);
+    $('calTitle').textContent = `${y}년 ${m}월`;
+    const first = new Date(Date.UTC(y, m - 1, 1)).getUTCDay();
+    const days = new Date(Date.UTC(y, m, 0)).getUTCDate();
+    const map = ordersByDate();
+    let html = '';
+    for (let i = 0; i < first; i++) html += '<span class="cal-day empty"></span>';
+    for (let d = 1; d <= days; d++) {
+      const ymd = `${calMonth}-${String(d).padStart(2, '0')}`;
+      const n = (map[ymd] || []).length;
+      const dow = (first + d - 1) % 7;
+      const cls = ['cal-day', dow === 0 ? 'sun' : '', dow === 6 ? 'sat' : '', ymd === today ? 'today' : '', ymd === calSelected ? 'selected' : '', n ? 'has' : ''].join(' ');
+      html += `<button type="button" class="${cls}" data-date="${ymd}"><span class="num">${d}</span>${n ? `<span class="cnt">${n}건</span>` : ''}</button>`;
+    }
+    $('calGrid').innerHTML = html;
+    renderCalendarDay(map);
+  }
+
+  function renderCalendarDay(map) {
+    const list = ((map || ordersByDate())[calSelected] || [])
+      .slice()
+      .sort((a, b) => (rowTime(a.r) || '').localeCompare(rowTime(b.r) || ''));
+    $('calDayTitle').textContent = `${formatDate(calSelected)} 발주 ${list.length}건`;
+    $('calRows').innerHTML = list.map(({ c, r }) => `
+      <tr data-company="${c.id}">
+        <td class="nowrap">${esc(rowTime(r) || '-')}</td>
+        <td class="nowrap"><b>${esc(c.name)}</b></td>
+        <td class="nowrap">${esc(r.orderer)}</td>
+        <td>${esc(r.item)}</td>
+        <td>${esc(r.color)}</td>
+        <td class="nowrap">${esc(r.qty)} ${esc(r.unit)}</td>
+        <td class="memo">${esc(r.memo)}</td>
+      </tr>`).join('');
+    $('calEmpty').classList.toggle('hidden', list.length > 0);
+  }
+
+  function moveMonth(delta) {
+    const [y, m] = calMonth.split('-').map(Number);
+    const d = new Date(Date.UTC(y, m - 1 + delta, 1));
+    calMonth = d.toISOString().slice(0, 7);
+    renderCalendar();
+  }
+  $('calPrev').addEventListener('click', () => moveMonth(-1));
+  $('calNext').addEventListener('click', () => moveMonth(1));
+  $('calTitle').addEventListener('click', () => { calMonth = todayKST().slice(0, 7); calSelected = todayKST(); renderCalendar(); });
+  $('calGrid').addEventListener('click', (e) => {
+    const b = e.target.closest('button[data-date]');
+    if (!b) return;
+    calSelected = b.dataset.date;
+    renderCalendar();
+  });
+  $('calRows').addEventListener('click', (e) => {
+    const tr = e.target.closest('tr[data-company]');
+    if (tr) showDetail(tr.dataset.company);
   });
 
   /* ---------- 상호 선택 칸 ---------- */
@@ -321,7 +397,7 @@
     return (d || '').replace(/-/g, '.');
   }
 
-  $('backBtn').addEventListener('click', () => showTab('companies'));
+  $('backBtn').addEventListener('click', () => showTab(tab === 'entry' ? 'companies' : tab));
 
   $('companyMenuBtn').addEventListener('click', async () => {
     const c = current();

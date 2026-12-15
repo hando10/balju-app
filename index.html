@@ -12,7 +12,7 @@
   <link rel="manifest" href="manifest.json">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <link rel="icon" type="image/png" href="icons/icon-192.png">
-  <link rel="stylesheet" href="style.css?v=11">
+  <link rel="stylesheet" href="style.css?v=12">
 </head>
 <body>
   <!-- 첫 화면: 새 발주 입력 -->
@@ -101,10 +101,39 @@
     </main>
   </section>
 
+  <!-- 달력 -->
+  <section id="calendar" class="screen tab-screen hidden">
+    <header class="topbar">
+      <h1>달력</h1>
+    </header>
+    <main class="content">
+      <div class="card cal-card">
+        <div class="cal-head">
+          <button type="button" id="calPrev" class="icon-btn" aria-label="이전 달">‹</button>
+          <button type="button" id="calTitle" class="cal-title" aria-label="이번 달로"></button>
+          <button type="button" id="calNext" class="icon-btn" aria-label="다음 달">›</button>
+        </div>
+        <div class="cal-week"><span class="sun">일</span><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span class="sat">토</span></div>
+        <div id="calGrid" class="cal-grid"></div>
+      </div>
+      <h2 class="section-title"><span id="calDayTitle"></span> <small>줄을 누르면 그 상호로 이동</small></h2>
+      <div class="table-wrap">
+        <table class="order-table">
+          <thead>
+            <tr><th>시간</th><th>상호</th><th>발주자</th><th>품목</th><th>색상</th><th>수량</th><th>비고</th></tr>
+          </thead>
+          <tbody id="calRows"></tbody>
+        </table>
+        <p id="calEmpty" class="empty small">이 날짜에 발주한 내역이 없어요.</p>
+      </div>
+    </main>
+  </section>
+
   <!-- 아래 탭 -->
   <nav id="tabBar" class="tab-bar">
     <button type="button" data-tab="entry" class="on"><span class="tab-ico">✎</span>발주 입력</button>
     <button type="button" data-tab="companies"><span class="tab-ico">☰</span>상호 목록</button>
+    <button type="button" data-tab="calendar"><span class="tab-ico">▦</span>달력</button>
   </nav>
 
   <!-- 상호 상세 화면 -->
@@ -174,9 +203,9 @@
   <div id="toast" class="toast hidden"></div>
   <div id="pdfStage" aria-hidden="true"></div>
 
-  <script src="data.js?v=11"></script>
+  <script src="data.js?v=12"></script>
   <script src="vendor/html2canvas.min.js" defer></script>
   <script src="vendor/jspdf.umd.min.js" defer></script>
-  <script src="app.js?v=11" defer></script>
+  <script src="app.js?v=12" defer></script>
 </body>
 </html>
