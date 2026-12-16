@@ -349,7 +349,7 @@
   function rangeText() {
     const { start, end } = rangeBounds();
     if (!start && !end) return '';
-    const f = (v) => (v ? formatDate(v.slice(0, 10)) + ' ' + v.slice(11, 16) : '');
+    const f = (v) => (v ? shortDate(v.slice(0, 10)) + ' ' + v.slice(11, 16) : '');
     return `${f(start) || '처음'} ~ ${f(end) || '현재'}`;
   }
 
@@ -443,6 +443,9 @@
   }
   $('fDate').addEventListener('input', syncDateText);
   $('fDate').addEventListener('change', syncDateText);
+
+  // PDF/PNG용 짧은 날짜: 2026-12-16 → 26.12.16
+  const shortDate = (d) => formatDate(d).slice(2);
 
   function formatDate(d) {
     // 2026-12-15 → 2026.12.15
@@ -716,14 +719,14 @@
       <div class="pdf-page">
         <div class="pdf-head">
           <div class="pdf-title">${c.no ? `<div class="pdf-no">${esc(c.no)}</div>` : ''}<h1>${esc(c.name)}</h1></div>
-          <div class="sub">${c.range ? `기간 ${esc(c.range)}<br>` : ''}발주 내역 ${activeCount(c.rows)}건<br>출력일 ${esc(formatDate(todayKST()))}</div>
+          <div class="sub">${c.range ? `기간 ${esc(c.range)}<br>` : ''}발주 내역 ${activeCount(c.rows)}건<br>출력일 ${esc(shortDate(todayKST()))}</div>
         </div>
         <table class="pdf-table">
-          <colgroup><col style="width:21%"><col style="width:15%"><col style="width:13%"><col style="width:12%"><col style="width:27%"><col style="width:12%"></colgroup>
+          <colgroup><col style="width:13%"><col style="width:17%"><col style="width:14%"><col style="width:13%"><col style="width:31%"><col style="width:12%"></colgroup>
           <thead><tr><th>일자</th><th>품목</th><th>색상</th><th>수량</th><th>비고</th><th>발주자</th></tr></thead>
           <tbody>${rows.map((r) => `
             <tr class="${isStruck(r) ? 'pdf-struck' : ''}">${[
-              [`${esc(formatDate(r.date))}${rowTime(r) ? ' ' + esc(rowTime(r)) : ''}`, 'style="white-space:nowrap"'],
+              [esc(shortDate(r.date)), 'style="white-space:nowrap"'], // 출력물에는 시간 없이 일자만
               [esc(r.item)], [esc(r.color)], [`${esc(r.qty)} ${esc(r.unit)}`],
               [rowTag(r) + esc(r.memo), 'class="memo"'], [esc(r.orderer)],
             ].map(([html, attr]) => `<td ${attr || ''}>${html}${isStruck(r) ? '<i class="strike"></i>' : ''}</td>`).join('')}
