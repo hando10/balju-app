@@ -742,15 +742,21 @@
    * 카톡 미리보기에서 바로 읽히도록 폭을 좁히고 글씨를 크게 해요.
    * 모든 줄이 비어 있는 칸은 빼고, 모든 줄이 같은 값(일자·출고처·발주자)은 위쪽에 한 번만 써요.
    */
+  // 표가 좁을 때 발주자 이름 줄이기: 1단계 성 빼기(서지호→지호), 2단계 성만(서지호→서)
+  function shortName(n, level) {
+    if (!n || !level || !/^[가-힣]{3,4}$/.test(n)) return n;
+    return level === 1 ? n.slice(1) : n.slice(0, 1);
+  }
+
   function kakaoLayout(c) {
     const all = c.rows;
     const cols = [
       { key: 'date', label: '일자', val: (r) => shortDate(r.date), hoist: true },
-      { key: 'supplier', label: '출고처', val: (r) => r.supplier || '', hoist: true, cls: 'wrap' },
-      { key: 'item', label: '품목', val: (r) => r.item || '' },
+      { key: 'supplier', label: '출고처', val: (r) => r.supplier || '', hoist: true },
+      { key: 'item', label: '품목', val: (r) => r.item || '', cls: 'wrap' },
       { key: 'color', label: '색상', val: (r) => r.color || '' },
       { key: 'qty', label: '수량', val: (r) => `${r.qty} ${unitLabel(r.unit)}`, cls: 'nowrap' },
-      { key: 'orderer', label: '발주자', val: (r) => r.orderer || '', hoist: true },
+      { key: 'orderer', label: '발주자', val: (r) => r.orderer || '', show: (r) => shortName(r.orderer || '', c.nameLevel), hoist: true },
     ];
     const head = [];
     const shown = cols.filter((col) => {
@@ -784,7 +790,7 @@
           <thead><tr>${shown.map((col) => `<th>${col.label}</th>`).join('')}</tr></thead>
           <tbody>${rows.map((r) => `
             <tr class="main-row ${isStruck(r) ? 'pdf-struck' : ''} ${(r.memo || rowTag(r)) ? 'has-memo' : ''}">${shown.map((col) =>
-              `<td class="${col.cls || ''}">${esc(col.val(r))}${strike(r)}</td>`).join('')}
+              `<td class="${col.cls || ''}">${esc((col.show || col.val)(r))}${strike(r)}</td>`).join('')}
             </tr>${memoRow(r)}`).join('')}
           </tbody>
         </table>
@@ -821,11 +827,19 @@
     const stage = $('pdfStage');
     if (c.mode === 'kakao') {
       // 글씨 크기는 그대로 두고, 아주 긴 이름 때문에 표가 넘칠 때만 그 칸 안에서 줄을 바꿔요
+      // 넘치면 먼저 발주자 이름을 줄이고(성 빼기 → 성만), 그래도 넘치면 품목 칸 안에서만 줄바꿈해요
       c.tight = false;
-      stage.innerHTML = pageHtml(c, c.rows, 1, 1);
-      const pg = stage.querySelector('.pdf-page');
-      const tb = stage.querySelector('.pdf-table');
-      if (tb.offsetWidth > pg.clientWidth - 44 + 1) c.tight = true;
+      const fits = () => {
+        stage.innerHTML = pageHtml(c, c.rows, 1, 1);
+        return stage.querySelector('.pdf-table').offsetWidth <= stage.querySelector('.pdf-page').clientWidth - 44 + 1;
+      };
+      for (c.nameLevel = 0; c.nameLevel <= 2; c.nameLevel++) if (fits()) break;
+      if (c.nameLevel > 2) {
+        // 이름을 줄여도 넘치면 긴 품목만 그 칸 안에서 줄바꿈 (이름은 성만 빼고)
+        c.tight = true;
+        c.nameLevel = 1;
+        if (!fits()) c.nameLevel = 2;
+      }
     }
     stage.innerHTML = pageHtml(c, c.rows, 1, 1);
     const page = stage.querySelector('.pdf-page');
