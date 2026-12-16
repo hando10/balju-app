@@ -743,7 +743,7 @@
     const all = c.rows;
     const cols = [
       { key: 'date', label: '일자', val: (r) => shortDate(r.date), hoist: true },
-      { key: 'supplier', label: '출고처', val: (r) => r.supplier || '', hoist: true },
+      { key: 'supplier', label: '출고처', val: (r) => r.supplier || '', hoist: true, cls: 'wrap' },
       { key: 'item', label: '품목', val: (r) => r.item || '' },
       { key: 'color', label: '색상', val: (r) => r.color || '' },
       { key: 'qty', label: '수량', val: (r) => `${r.qty} ${r.unit}`, cls: 'nowrap' },
@@ -772,7 +772,7 @@
       return html ? `<tr class="memo-row ${isStruck(r) ? 'pdf-struck' : ''}"><td colspan="${shown.length}">${r.memo ? '<b>비고</b> ' : ''}${html}${strike(r)}</td></tr>` : '';
     };
     return `
-      <div class="pdf-page kakao" style="--kfs:${c.fontPx || 24}px">
+      <div class="pdf-page kakao ${c.tight ? 'tight' : ''}">
         <div class="pdf-head">
           <div class="pdf-title">${c.no ? `<div class="pdf-no">${esc(c.no)}</div>` : ''}<h1>${esc(c.name)}</h1></div>
           <div class="kakao-info">${head.map((h) => `<span>${esc(h)}</span>`).join('')}<span>${activeCount(c.rows)}건</span></div>
@@ -781,7 +781,7 @@
           <thead><tr>${shown.map((col) => `<th>${col.label}</th>`).join('')}</tr></thead>
           <tbody>${rows.map((r) => `
             <tr class="main-row ${isStruck(r) ? 'pdf-struck' : ''} ${(r.memo || rowTag(r)) ? 'has-memo' : ''}">${shown.map((col) =>
-              `<td>${esc(col.val(r))}${strike(r)}</td>`).join('')}
+              `<td class="${col.cls || ''}">${esc(col.val(r))}${strike(r)}</td>`).join('')}
             </tr>${memoRow(r)}`).join('')}
           </tbody>
         </table>
@@ -817,13 +817,12 @@
   function paginate(c) {
     const stage = $('pdfStage');
     if (c.mode === 'kakao') {
-      // 표가 폭을 넘치면 글씨를 조금씩 줄여요
-      for (c.fontPx = 24; c.fontPx > 14; c.fontPx -= 1) {
-        stage.innerHTML = pageHtml(c, c.rows, 1, 1);
-        const pg = stage.querySelector('.pdf-page');
-        const tb = stage.querySelector('.pdf-table');
-        if (tb.offsetWidth <= pg.clientWidth - 44 + 1) break;
-      }
+      // 글씨 크기는 그대로 두고, 아주 긴 이름 때문에 표가 넘칠 때만 그 칸 안에서 줄을 바꿔요
+      c.tight = false;
+      stage.innerHTML = pageHtml(c, c.rows, 1, 1);
+      const pg = stage.querySelector('.pdf-page');
+      const tb = stage.querySelector('.pdf-table');
+      if (tb.offsetWidth > pg.clientWidth - 44 + 1) c.tight = true;
     }
     stage.innerHTML = pageHtml(c, c.rows, 1, 1);
     const page = stage.querySelector('.pdf-page');
