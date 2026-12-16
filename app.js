@@ -249,7 +249,7 @@
   }
   const norm = (t) => t.toLowerCase().replace(/\(주\)/g, '').replace(/[\s()㈜]/g, '');
 
-  // 검색해서 고르거나 직접 입력하는 칸 (상호, 입고처에 같이 써요)
+  // 검색해서 고르거나 직접 입력하는 칸 (상호, 출고처에 같이 써요)
   function makeCombo(inputId, suggestId, clearId, getNames, newLabel) {
     const input = $(inputId), box = $(suggestId);
     const show = () => {
@@ -279,7 +279,7 @@
   }
   makeCombo('fCompany', 'companySuggest', 'companyClear', companyNames, '새 상호');
 
-  // 입고처 후보: data.js의 입고처 목록 + 입력한 적 있는 입고처
+  // 출고처 후보: data.js의 출고처 목록 + 입력한 적 있는 출고처
   function supplierNames() {
     const preset = typeof SUPPLIERS !== 'undefined' ? SUPPLIERS : [];
     const used = [];
@@ -287,7 +287,7 @@
     const seen = new Set();
     return [...preset, ...used].filter((n) => n && !seen.has(n) && seen.add(n));
   }
-  makeCombo('fSupplier', 'supplierSuggest', 'supplierClear', supplierNames, '새 입고처');
+  makeCombo('fSupplier', 'supplierSuggest', 'supplierClear', supplierNames, '새 출고처');
 
   $('fNo').addEventListener('input', () => {
     const v = $('fNo').value.replace(/[^0-9]/g, '');
@@ -744,7 +744,7 @@
         </div>
         <table class="pdf-table">
           <colgroup><col style="width:12%"><col style="width:14%"><col style="width:14%"><col style="width:12%"><col style="width:11%"><col style="width:26%"><col style="width:11%"></colgroup>
-          <thead><tr><th>일자</th><th>입고처</th><th>품목</th><th>색상</th><th>수량</th><th>비고</th><th>발주자</th></tr></thead>
+          <thead><tr><th>일자</th><th>출고처</th><th>품목</th><th>색상</th><th>수량</th><th>비고</th><th>발주자</th></tr></thead>
           <tbody>${rows.map((r) => `
             <tr class="${isStruck(r) ? 'pdf-struck' : ''}">${[
               [esc(shortDate(r.date)), 'style="white-space:nowrap"'], // 출력물에는 시간 없이 일자만
@@ -893,7 +893,7 @@
   let lastLoad = 0;
 
   Cloud.setErrorHandler((e) => {
-    if (e && e.message === 'supplier-column-missing') return toast('입고처를 서버에 저장하려면 설정 SQL을 한 번 더 실행해야 해요 (나머지는 저장됐어요)');
+    if (e && e.message === 'supplier-column-missing') return toast('출고처를 서버에 저장하려면 설정 SQL을 한 번 더 실행해야 해요 (나머지는 저장됐어요)');
     const auth = e && (e.status === 401 || /JWT|token/i.test(e.message || ''));
     toast(auth ? '로그인이 만료됐어요. 다시 로그인해 주세요' : '서버에 저장하지 못했어요. 인터넷 연결을 확인하세요 (잠시 뒤 자동으로 다시 저장해요)');
   });
