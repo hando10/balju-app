@@ -742,17 +742,25 @@
    * 카톡 미리보기에서 바로 읽히도록 폭을 좁히고 글씨를 크게 해요.
    * 모든 줄이 비어 있는 칸은 빼고, 모든 줄이 같은 값(일자·출고처·발주자)은 위쪽에 한 번만 써요.
    */
+  // 줄을 바꿔도 되는 자리: 띄어쓰기, '/' 뒤, 전화번호 앞. 전화번호 자체는 한 덩어리로 둬요.
+  function breakable(v, loose) {
+    const phone = /0\d{1,2}-?\d{3,4}-?\d{4}/g;
+    return esc(String(v)).replace(/\//g, '/<wbr>')
+      .replace(phone, (m) => `<wbr><span class="${loose ? '' : 'nb'}">${m}</span>`);
+  }
+
   function kakaoLayout(c) {
     const all = c.rows;
     const cols = [
-      { key: 'date', label: '일자', val: (r) => shortDate(r.date), hoist: true },
-      { key: 'supplier', label: '출고처', val: (r) => r.supplier || '', hoist: true },
-      { key: 'item', label: '품목', val: (r) => r.item || '', cls: 'wrap' },
-      { key: 'color', label: '색상', val: (r) => r.color || '' },
+      { key: 'date', label: '일자', val: (r) => shortDate(r.date), hoist: true, cls: 'nowrap' },
+      { key: 'supplier', label: '출고처', val: (r) => r.supplier || '', hoist: true, text: true },
+      { key: 'item', label: '품목', val: (r) => r.item || '', text: true },
+      { key: 'color', label: '색상', val: (r) => r.color || '', text: true },
       { key: 'qty', label: '수량', val: (r) => `${r.qty} ${unitLabel(r.unit)}`, cls: 'nowrap' },
-      { key: 'orderer', label: '발주자', val: (r) => r.orderer || '', hoist: true, cls: 'orderer' },
+      { key: 'orderer', label: '발주자', val: (r) => r.orderer || '', hoist: true, cls: 'orderer nowrap' },
     ];
     const head = [];
+    const sub = [];
     const shown = cols.filter((col) => {
       const vals = all.map(col.val);
       const anyTag = col.keepIf && all.some(col.keepIf);
@@ -761,30 +769,34 @@
         head.push([col.label, vals[0]]);
         return false;
       }
+      if (c.moved && c.moved.includes(col.key)) { sub.push(col); return false; } // 표가 너무 좁으면 줄 아래로
       return true;
     });
-    return { shown, head };
+    return { shown, head, sub };
   }
 
   // 비고(와 수정/삭제 표시)는 줄 아래에 따로 한 줄로 써요. 다른 칸은 글자가 중간에 끊기지 않아요.
   function kakaoPageHtml(c, rows, pageNo, pageCount) {
-    const { shown, head } = kakaoLayout(c);
+    const { shown, head, sub } = kakaoLayout(c);
     const strike = (r) => (isStruck(r) ? '<i class="strike"></i>' : '');
     const memoRow = (r) => {
-      const html = rowTag(r) + esc(r.memo || '');
-      return html ? `<tr class="memo-row ${isStruck(r) ? 'pdf-struck' : ''}"><td colspan="${shown.length}">${r.memo ? '<b>비고</b> ' : ''}${html}${strike(r)}</td></tr>` : '';
+      const subs = sub.filter((col) => col.val(r)).map((col) => `<div class="sub-line"><b>${col.label}</b> ${breakable(col.val(r))}</div>`).join('');
+      const memo = rowTag(r) + esc(r.memo || '');
+      const html = subs + (memo ? `<div>${r.memo ? '<b>비고</b> ' : ''}${memo}</div>` : '');
+      return html ? `<tr class="memo-row ${isStruck(r) ? 'pdf-struck' : ''}"><td colspan="${shown.length}">${html}${strike(r)}</td></tr>` : '';
     };
     return `
-      <div class="pdf-page kakao ${c.tight ? 'tight' : ''} name-s${c.nameLevel || 0}">
+      <div class="pdf-page kakao ${c.measure || ''} ${c.colW ? 'fixed' : ''} name-s${c.nameLevel || 0}">
         <div class="pdf-head">
           <div class="pdf-title">${c.no ? `<div class="pdf-no">${esc(c.no)}</div>` : ''}<h1>${esc(c.name)}</h1></div>
-          <div class="kakao-info">${head.map(([k, v]) => `<div><b>${esc(k)}</b><span>${esc(v)}</span></div>`).join('')}<div><b>건수</b><span>${activeCount(c.rows)}건</span></div></div>
+          <div class="kakao-info">${head.map(([k, v]) => `<div><b>${esc(k)}</b><span>${breakable(v)}</span></div>`).join('')}<div><b>건수</b><span>${activeCount(c.rows)}건</span></div></div>
         </div>
         <table class="pdf-table">
+          ${c.colW ? `<colgroup>${c.colW.map((w) => `<col style="width:${w}px">`).join('')}</colgroup>` : ''}
           <thead><tr>${shown.map((col) => `<th>${col.label}</th>`).join('')}</tr></thead>
           <tbody>${rows.map((r) => `
-            <tr class="main-row ${isStruck(r) ? 'pdf-struck' : ''} ${(r.memo || rowTag(r)) ? 'has-memo' : ''}">${shown.map((col) =>
-              `<td class="${col.cls || ''}">${esc((col.show || col.val)(r))}${strike(r)}</td>`).join('')}
+            <tr class="main-row ${isStruck(r) ? 'pdf-struck' : ''} ${(r.memo || rowTag(r) || sub.some((col) => col.val(r))) ? 'has-memo' : ''}">${shown.map((col) =>
+              `<td class="${col.cls || ''}">${col.text ? breakable(col.val(r), c.loose) : esc(col.val(r))}${strike(r)}</td>`).join('')}
             </tr>${memoRow(r)}`).join('')}
           </tbody>
         </table>
@@ -816,21 +828,64 @@
       </div>`;
   }
 
+  /* 카톡 PNG 표 폭 맞추기 (어떤 내용이 와도 그림 밖으로 안 나가게, 글씨 크기는 그대로)
+   * 1) 다 한 줄로 들어가면 그대로 써요.
+   * 2) 넘치면 발주자 이름 글씨만 한 단계씩 줄여요 (24→20→17→14px).
+   * 3) 그래도 넘치면 띄어쓰기·'/'·전화번호 앞에서만 줄을 바꾸고, 남는 폭은 긴 칸에 더 줘요.
+   * 4) 그래도 안 되면 출고처를, 그다음엔 일자를 표에서 빼서 그 줄 아래(비고 자리)에 크게 써요.
+   * 5) 마지막으로(띄어쓰기 없는 아주 긴 단어) 긴 칸 안에서 단어를 나눠요. 칸마다 최소 몇 글자 폭은 지켜요.
+   */
+  function kakaoFit(c, stage) {
+    c.colW = null; c.loose = false; c.measure = ''; c.moved = [];
+    stage.innerHTML = pageHtml(c, c.rows, 1, 1);
+    const pg = stage.querySelector('.pdf-page'); const pcs = getComputedStyle(pg);
+    const W = pg.clientWidth - parseFloat(pcs.paddingLeft) - parseFloat(pcs.paddingRight) - 2;
+    const widths = (mode) => {
+      c.measure = mode;
+      stage.innerHTML = pageHtml(c, c.rows, 1, 1);
+      c.measure = '';
+      return [...stage.querySelector('.pdf-table thead tr').cells].map((th) => th.getBoundingClientRect().width);
+    };
+    const sum = (a) => a.reduce((x, y) => x + y, 0);
+    for (const moved of [[], ['supplier'], ['supplier', 'date']]) {
+      c.moved = moved;
+      if (!kakaoLayout(c).shown.length) return;
+      let max;
+      for (c.nameLevel = 0; c.nameLevel <= 3; c.nameLevel++) {
+        max = widths('m-max');
+        if (sum(max) <= W) return; // 한 줄로 다 들어가요
+      }
+      c.nameLevel = 3;
+      const min = widths('m-min');
+      if (sum(min) <= W) {
+        const want = max.map((x, i) => Math.max(0, x - min[i]));
+        const extra = W - sum(min); const tw = sum(want) || 1;
+        c.colW = min.map((x, i) => Math.floor(x + Math.min(want[i], extra * want[i] / tw)));
+        return;
+      }
+    }
+    // 마지막 단계: 글자 칸(품목·색상 등)이 남는 폭을 나눠 가져요
+    c.loose = true;
+    const { shown } = kakaoLayout(c);
+    const min = widths('m-min'); const max = widths('m-max');
+    const isText = shown.map((col) => !!col.text);
+    const fixedSum = sum(min.filter((_, i) => !isText[i]));
+    const nText = isText.filter(Boolean).length;
+    const room = Math.max(nText * 40, W - fixedSum);
+    // 짧은 칸부터 통째로 들어가게 채워 주고(예: 카멜베이지), 남은 폭은 가장 긴 칸이 가져요
+    const w = shown.map((_, i) => (isText[i] ? 0 : min[i]));
+    let left = room;
+    const order = shown.map((_, i) => i).filter((i) => isText[i]).sort((a, b) => max[a] - max[b]);
+    order.forEach((i, k) => { const share = left / (order.length - k); w[i] = Math.min(max[i], share); left -= w[i]; });
+    if (left > 0 && order.length) w[order[order.length - 1]] += left;
+    c.colW = w.map((x) => Math.max(20, Math.floor(x)));
+  }
+
   // 줄 높이를 재서 한 페이지에 들어갈 만큼씩 나눠요 (줄이 페이지 중간에 잘리지 않게)
   function paginate(c) {
     const stage = $('pdfStage');
     if (c.mode === 'kakao') {
-      // 표가 넘치면 먼저 발주자 이름 글씨만 작게(24→20→17→14px), 그래도 넘치면 품목 칸 안에서만 줄바꿈해요
-      c.tight = false;
-      const fits = () => {
-        stage.innerHTML = pageHtml(c, c.rows, 1, 1);
-        return stage.querySelector('.pdf-table').offsetWidth <= stage.querySelector('.pdf-page').clientWidth - 44 + 1;
-      };
-      for (c.nameLevel = 0; c.nameLevel <= 3; c.nameLevel++) if (fits()) break;
-      if (c.nameLevel > 3) {
-        c.tight = true; // 이름은 가장 작은 글씨 그대로 두고 품목만 줄바꿈
-        c.nameLevel = 3;
-      }
+      kakaoFit(c, stage);
     }
     stage.innerHTML = pageHtml(c, c.rows, 1, 1);
     const page = stage.querySelector('.pdf-page');
