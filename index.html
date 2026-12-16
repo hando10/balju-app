@@ -12,7 +12,7 @@
   <link rel="manifest" href="manifest.json">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <link rel="icon" type="image/png" href="icons/icon-192.png">
-  <link rel="stylesheet" href="style.css?v=20">
+  <link rel="stylesheet" href="style.css?v=21">
 </head>
 <body>
   <!-- 로그인 -->
@@ -82,10 +82,13 @@
               </label>
               <div class="field">
                 <span>상호</span>
-                <select id="fCompany"></select>
+                <div class="combo">
+                  <input type="text" id="fCompany" placeholder="상호 검색 또는 입력" autocomplete="off" autocorrect="off" spellcheck="false" maxlength="40">
+                  <button type="button" id="companyClear" class="combo-clear" aria-label="지우기">×</button>
+                </div>
               </div>
             </div>
-            <input type="text" id="fCompanyNew" class="hidden" placeholder="새 상호를 입력하세요" maxlength="40">
+            <div id="companySuggest" class="suggest hidden"></div>
           </div>
 
 
@@ -243,12 +246,12 @@
   <div id="toast" class="toast hidden"></div>
   <div id="pdfStage" aria-hidden="true"></div>
 
-  <script src="data.js?v=20"></script>
+  <script src="data.js?v=21"></script>
   <script src="vendor/html2canvas.min.js" defer></script>
   <script src="vendor/jspdf.umd.min.js" defer></script>
-  <script src="vendor/supabase.min.js?v=20" defer></script>
-  <script src="config.js?v=20" defer></script>
-  <script src="cloud.js?v=20" defer></script>
-  <script src="app.js?v=20" defer></script>
+  <script src="vendor/supabase.min.js?v=21" defer></script>
+  <script src="config.js?v=21" defer></script>
+  <script src="cloud.js?v=21" defer></script>
+  <script src="app.js?v=21" defer></script>
 </body>
 </html>

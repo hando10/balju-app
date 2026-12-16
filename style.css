@@ -293,3 +293,15 @@ tr.struck td {
 .loading-text { color: var(--sub); line-height: 1.6; margin-bottom: 16px; }
 .loading-logout { margin-top: 8px; background: transparent; color: var(--sub); }
 .text-btn { border: 0; background: transparent; color: var(--sub); font: inherit; font-size: 14px; font-weight: 600; padding: 8px 4px; cursor: pointer; }
+
+/* 상호 검색 칸 */
+.combo { position: relative; }
+.combo input { padding-right: 40px; }
+.combo-clear { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); width: 36px; height: 36px; border: 0; background: transparent; color: #b0b8c1; font-size: 22px; cursor: pointer; }
+.suggest {
+  margin-top: 4px; max-height: 260px; overflow-y: auto; -webkit-overflow-scrolling: touch;
+  border: 1px solid var(--line); border-radius: 12px; background: #fff; box-shadow: 0 8px 24px rgba(0,0,0,.08);
+}
+.suggest button { display: block; width: 100%; text-align: left; border: 0; border-bottom: 1px solid #f2f4f6; background: #fff; font: inherit; font-size: 16px; padding: 12px 14px; cursor: pointer; color: var(--text); }
+.suggest button:active { background: #f2f4f6; }
+.suggest-new { padding: 10px 14px; font-size: 13px; color: var(--sub); }

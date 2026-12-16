@@ -77,7 +77,6 @@
     modal({ title, input: { value, placeholder }, buttons: [{ label: '취소', value: null }, { label: '확인', cls: 'primary', value: 'input' }] });
 
   /* ---------- 화면 전환 ---------- */
-  const NEW_COMPANY = '__new__';
   let tab = 'entry';
 
   function hideAll() {
@@ -236,22 +235,43 @@
   const sameEntry = (c, no, name) => c.name === name && (c.no || null) === (no || null);
   const findEntry = (no, name) => db.companies.find((c) => sameEntry(c, no, name));
 
+  // 상호 후보: data.js의 거래처 목록 + 직접 입력해서 쓴 적 있는 상호
   function companyNames() {
+    const preset = typeof COMPANIES !== 'undefined' ? COMPANIES : [];
     const seen = new Set();
-    return sortedCompanies().map((c) => c.name).filter((n) => !seen.has(n) && seen.add(n));
+    return [...preset, ...sortedCompanies().map((c) => c.name)].filter((n) => n && !seen.has(n) && seen.add(n));
   }
 
-  function fillCompanySelect(selectName) {
-    const sel = $('fCompany');
-    const prev = selectName || sel.value;
-    const names = companyNames();
-    sel.innerHTML = `<option value="" disabled>상호 선택</option>` +
-      names.map((n) => `<option value="${esc(n)}">${esc(n)}</option>`).join('') +
-      `<option value="${NEW_COMPANY}">+ 새 상호 직접 입력</option>`;
-    if (prev && (prev === NEW_COMPANY || names.includes(prev))) sel.value = prev;
-    else sel.value = names.length ? '' : NEW_COMPANY; // 상호가 하나도 없으면 바로 입력 칸
-    toggleCompanyNew();
+  // 상호 칸: 글자를 치면 목록에서 찾아 보여주고, 목록에 없으면 친 그대로 새 상호가 돼요
+  function fillCompanySelect(name) {
+    if (name != null) $('fCompany').value = name;
   }
+  const norm = (t) => t.toLowerCase().replace(/[\s()㈜]/g, '').replace(/\(주\)/g, '');
+  function showSuggest() {
+    const q = norm($('fCompany').value.trim());
+    const names = companyNames();
+    const hits = q ? names.filter((n) => norm(n).includes(q)) : names;
+    const box = $('companySuggest');
+    const exact = names.some((n) => n === $('fCompany').value.trim());
+    box.innerHTML = hits.slice(0, 200).map((n) => `<button type="button" data-name="${esc(n)}">${esc(n)}</button>`).join('') +
+      (q && !exact ? `<div class="suggest-new">목록에 없으면 "${esc($('fCompany').value.trim())}" 그대로 새 상호로 들어가요</div>` : '');
+    box.classList.toggle('hidden', !box.innerHTML);
+  }
+  function hideSuggest() { $('companySuggest').classList.add('hidden'); }
+  $('fCompany').addEventListener('input', showSuggest);
+  $('fCompany').addEventListener('focus', showSuggest);
+  $('fCompany').addEventListener('blur', () => setTimeout(hideSuggest, 150));
+  $('companyClear').addEventListener('click', () => { $('fCompany').value = ''; $('fCompany').focus(); showSuggest(); });
+  // 목록을 누를 때 입력 칸 포커스가 빠지지 않게 해요
+  $('companySuggest').addEventListener('pointerdown', (e) => e.preventDefault());
+  $('companySuggest').addEventListener('click', (e) => {
+    const b = e.target.closest('button[data-name]');
+    if (!b) return;
+    $('fCompany').value = b.dataset.name;
+    hideSuggest();
+    $('fCompany').blur();
+  });
+
   $('fNo').addEventListener('input', () => {
     const v = $('fNo').value.replace(/[^0-9]/g, '');
     if (v !== $('fNo').value) $('fNo').value = v;
@@ -263,18 +283,9 @@
     if (!Number.isInteger(n) || n < 1) return '번호는 1 이상의 숫자로 입력하세요';
     return '';
   }
-  function toggleCompanyNew() {
-    $('fCompanyNew').classList.toggle('hidden', $('fCompany').value !== NEW_COMPANY);
-  }
-  $('fCompany').addEventListener('change', () => {
-    toggleCompanyNew();
-    if ($('fCompany').value === NEW_COMPANY) $('fCompanyNew').focus();
-  });
-
   // 번호 + 상호로 찾고, 처음이면 새로 만들어요
   function resolveCompanyWithNumber() {
-    const v = $('fCompany').value;
-    const name = v === NEW_COMPANY ? $('fCompanyNew').value.trim() : v;
+    const name = $('fCompany').value.trim();
     const no = Number($('fNo').value);
     let c = findEntry(no, name);
     if (!c) {
@@ -552,8 +563,7 @@
     const memo = $('fMemo').value.slice(0, 200);
 
     if (!editingRowId) {
-      if (!$('fCompany').value) return showError('상호를 고르세요');
-      if ($('fCompany').value === NEW_COMPANY && !$('fCompanyNew').value.trim()) return showError('새 상호를 입력하세요');
+      if (!$('fCompany').value.trim()) return showError('상호를 입력하세요');
       const noErr = checkCompanyNumber();
       if (noErr) return showError(noErr);
     }
@@ -671,7 +681,6 @@
       persist();
       resetForm(false);
       fillCompanySelect(c.name); // 같은 상호와 번호로 이어서 입력할 수 있게 남겨둬요
-      $('fCompanyNew').value = '';
       toast(`"${labelOf(c)}"에 발주했어요 (총 ${activeCount(c.rows)}건)`);
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
