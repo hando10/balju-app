@@ -314,11 +314,12 @@ tr.struck td {
 .kakao .pdf-head h1 { font-size: 36px; }
 .kakao-info { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 20px; color: #333; font-weight: 600; }
 .kakao-info span + span::before { content: '·'; margin-right: 14px; color: #aaa; }
-.kakao .pdf-table { font-size: 24px; table-layout: auto; }
-.kakao .pdf-table th { font-size: 18px; padding: 10px 6px; color: #555; }
-.kakao .pdf-table td { padding: 14px 6px; font-weight: 600; }
-.kakao .pdf-table td.nowrap { white-space: nowrap; }
-.kakao .pdf-table td.memo { font-size: 20px; font-weight: 500; }
+.kakao .pdf-table { font-size: var(--kfs, 24px); table-layout: auto; width: auto; min-width: 100%; }
+.kakao .pdf-table th { font-size: 18px; padding: 10px 6px; color: #555; white-space: nowrap; word-break: keep-all; }
+.kakao .pdf-table td { padding: 14px 8px; font-weight: 600; white-space: nowrap; word-break: keep-all; overflow-wrap: normal; }
+.kakao .main-row.has-memo td { border-bottom: 0; padding-bottom: 6px; }
+.kakao .memo-row td { white-space: normal; word-break: keep-all; overflow-wrap: anywhere; text-align: left; font-size: 19px; font-weight: 500; color: #333; padding: 2px 12px 12px; border-top: 0; }
+.kakao .memo-row b { color: #888; font-weight: 600; margin-right: 4px; }
 .kakao .tag { font-size: 15px; }
 .kakao .pdf-table .strike { height: 3px; margin-top: -1.5px; }
 .kakao .pdf-foot { font-size: 16px; }

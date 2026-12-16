@@ -747,7 +747,6 @@
       { key: 'item', label: '품목', val: (r) => r.item || '' },
       { key: 'color', label: '색상', val: (r) => r.color || '' },
       { key: 'qty', label: '수량', val: (r) => `${r.qty} ${r.unit}`, cls: 'nowrap' },
-      { key: 'memo', label: '비고', val: (r) => r.memo || '', html: (r) => rowTag(r) + esc(r.memo || ''), cls: 'memo', keepIf: (r) => !!rowTag(r) },
       { key: 'orderer', label: '발주자', val: (r) => r.orderer || '', hoist: true },
     ];
     const head = [];
@@ -764,10 +763,16 @@
     return { shown, head };
   }
 
+  // 비고(와 수정/삭제 표시)는 줄 아래에 따로 한 줄로 써요. 다른 칸은 글자가 중간에 끊기지 않아요.
   function kakaoPageHtml(c, rows, pageNo, pageCount) {
     const { shown, head } = kakaoLayout(c);
+    const strike = (r) => (isStruck(r) ? '<i class="strike"></i>' : '');
+    const memoRow = (r) => {
+      const html = rowTag(r) + esc(r.memo || '');
+      return html ? `<tr class="memo-row ${isStruck(r) ? 'pdf-struck' : ''}"><td colspan="${shown.length}">${r.memo ? '<b>비고</b> ' : ''}${html}${strike(r)}</td></tr>` : '';
+    };
     return `
-      <div class="pdf-page kakao">
+      <div class="pdf-page kakao" style="--kfs:${c.fontPx || 24}px">
         <div class="pdf-head">
           <div class="pdf-title">${c.no ? `<div class="pdf-no">${esc(c.no)}</div>` : ''}<h1>${esc(c.name)}</h1></div>
           <div class="kakao-info">${head.map((h) => `<span>${esc(h)}</span>`).join('')}<span>${activeCount(c.rows)}건</span></div>
@@ -775,9 +780,9 @@
         <table class="pdf-table">
           <thead><tr>${shown.map((col) => `<th>${col.label}</th>`).join('')}</tr></thead>
           <tbody>${rows.map((r) => `
-            <tr class="${isStruck(r) ? 'pdf-struck' : ''}">${shown.map((col) =>
-              `<td class="${col.cls || ''}">${col.html ? col.html(r) : esc(col.val(r))}${isStruck(r) ? '<i class="strike"></i>' : ''}</td>`).join('')}
-            </tr>`).join('')}
+            <tr class="main-row ${isStruck(r) ? 'pdf-struck' : ''} ${(r.memo || rowTag(r)) ? 'has-memo' : ''}">${shown.map((col) =>
+              `<td>${esc(col.val(r))}${strike(r)}</td>`).join('')}
+            </tr>${memoRow(r)}`).join('')}
           </tbody>
         </table>
         ${pageCount > 1 ? `<div class="pdf-foot">${pageNo} / ${pageCount}</div>` : '<div class="pdf-foot"></div>'}
@@ -811,6 +816,15 @@
   // 줄 높이를 재서 한 페이지에 들어갈 만큼씩 나눠요 (줄이 페이지 중간에 잘리지 않게)
   function paginate(c) {
     const stage = $('pdfStage');
+    if (c.mode === 'kakao') {
+      // 표가 폭을 넘치면 글씨를 조금씩 줄여요
+      for (c.fontPx = 24; c.fontPx > 14; c.fontPx -= 1) {
+        stage.innerHTML = pageHtml(c, c.rows, 1, 1);
+        const pg = stage.querySelector('.pdf-page');
+        const tb = stage.querySelector('.pdf-table');
+        if (tb.offsetWidth <= pg.clientWidth - 44 + 1) break;
+      }
+    }
     stage.innerHTML = pageHtml(c, c.rows, 1, 1);
     const page = stage.querySelector('.pdf-page');
     const table = stage.querySelector('.pdf-table');
@@ -820,7 +834,13 @@
     const theadH = table.tHead.offsetHeight;
     const footH = stage.querySelector('.pdf-foot').offsetHeight + 4;
     const avail = pageInner - headH - theadH - footH;
-    const heights = [...table.tBodies[0].rows].map((tr) => tr.offsetHeight);
+    // 한 발주의 높이 = 그 줄 + (있으면) 바로 아래 비고 줄
+    const trs = [...table.tBodies[0].rows];
+    const heights = [];
+    trs.forEach((tr) => {
+      if (tr.classList.contains('memo-row')) heights[heights.length - 1] += tr.offsetHeight;
+      else heights.push(tr.offsetHeight);
+    });
     const pages = [];
     let cur = [], used = 0;
     c.rows.forEach((r, i) => {
