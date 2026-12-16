@@ -742,12 +742,6 @@
    * 카톡 미리보기에서 바로 읽히도록 폭을 좁히고 글씨를 크게 해요.
    * 모든 줄이 비어 있는 칸은 빼고, 모든 줄이 같은 값(일자·출고처·발주자)은 위쪽에 한 번만 써요.
    */
-  // 표가 좁을 때 발주자 이름 줄이기: 1단계 성 빼기(서지호→지호), 2단계 성만(서지호→서)
-  function shortName(n, level) {
-    if (!n || !level || !/^[가-힣]{3,4}$/.test(n)) return n;
-    return level === 1 ? n.slice(1) : n.slice(0, 1);
-  }
-
   function kakaoLayout(c) {
     const all = c.rows;
     const cols = [
@@ -756,7 +750,7 @@
       { key: 'item', label: '품목', val: (r) => r.item || '', cls: 'wrap' },
       { key: 'color', label: '색상', val: (r) => r.color || '' },
       { key: 'qty', label: '수량', val: (r) => `${r.qty} ${unitLabel(r.unit)}`, cls: 'nowrap' },
-      { key: 'orderer', label: '발주자', val: (r) => r.orderer || '', show: (r) => shortName(r.orderer || '', c.nameLevel), hoist: true },
+      { key: 'orderer', label: '발주자', val: (r) => r.orderer || '', hoist: true, cls: 'orderer' },
     ];
     const head = [];
     const shown = cols.filter((col) => {
@@ -781,7 +775,7 @@
       return html ? `<tr class="memo-row ${isStruck(r) ? 'pdf-struck' : ''}"><td colspan="${shown.length}">${r.memo ? '<b>비고</b> ' : ''}${html}${strike(r)}</td></tr>` : '';
     };
     return `
-      <div class="pdf-page kakao ${c.tight ? 'tight' : ''}">
+      <div class="pdf-page kakao ${c.tight ? 'tight' : ''} name-s${c.nameLevel || 0}">
         <div class="pdf-head">
           <div class="pdf-title">${c.no ? `<div class="pdf-no">${esc(c.no)}</div>` : ''}<h1>${esc(c.name)}</h1></div>
           <div class="kakao-info">${head.map((h) => `<span>${esc(h)}</span>`).join('')}<span>${activeCount(c.rows)}건</span></div>
@@ -826,19 +820,16 @@
   function paginate(c) {
     const stage = $('pdfStage');
     if (c.mode === 'kakao') {
-      // 글씨 크기는 그대로 두고, 아주 긴 이름 때문에 표가 넘칠 때만 그 칸 안에서 줄을 바꿔요
-      // 넘치면 먼저 발주자 이름을 줄이고(성 빼기 → 성만), 그래도 넘치면 품목 칸 안에서만 줄바꿈해요
+      // 표가 넘치면 먼저 발주자 이름 글씨만 작게(24→20→17→14px), 그래도 넘치면 품목 칸 안에서만 줄바꿈해요
       c.tight = false;
       const fits = () => {
         stage.innerHTML = pageHtml(c, c.rows, 1, 1);
         return stage.querySelector('.pdf-table').offsetWidth <= stage.querySelector('.pdf-page').clientWidth - 44 + 1;
       };
-      for (c.nameLevel = 0; c.nameLevel <= 2; c.nameLevel++) if (fits()) break;
-      if (c.nameLevel > 2) {
-        // 이름을 줄여도 넘치면 긴 품목만 그 칸 안에서 줄바꿈 (이름은 성만 빼고)
-        c.tight = true;
-        c.nameLevel = 1;
-        if (!fits()) c.nameLevel = 2;
+      for (c.nameLevel = 0; c.nameLevel <= 3; c.nameLevel++) if (fits()) break;
+      if (c.nameLevel > 3) {
+        c.tight = true; // 이름은 가장 작은 글씨 그대로 두고 품목만 줄바꿈
+        c.nameLevel = 3;
       }
     }
     stage.innerHTML = pageHtml(c, c.rows, 1, 1);

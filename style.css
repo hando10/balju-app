@@ -316,6 +316,9 @@ tr.struck td {
 .kakao-info span + span::before { content: '·'; margin-right: 14px; color: #aaa; }
 .kakao .pdf-table { font-size: 24px; table-layout: auto; width: 100%; }
 /* 아주 긴 이름이 있을 때만: 글씨는 그대로, 그 칸 안에서 줄 바꿈 */
+.kakao.name-s1 .main-row td.orderer { font-size: 20px; }
+.kakao.name-s2 .main-row td.orderer { font-size: 17px; }
+.kakao.name-s3 .main-row td.orderer { font-size: 14px; padding-left: 4px; padding-right: 4px; }
 .kakao.tight .main-row td.wrap { white-space: normal; word-break: keep-all; overflow-wrap: anywhere; }
 .kakao .pdf-table th { font-size: 18px; padding: 10px 6px; color: #555; white-space: nowrap; word-break: keep-all; }
 .kakao .pdf-table td { padding: 14px 8px; font-weight: 600; white-space: nowrap; word-break: keep-all; overflow-wrap: normal; }
