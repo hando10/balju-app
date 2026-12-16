@@ -12,7 +12,7 @@
   <link rel="manifest" href="manifest.json">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <link rel="icon" type="image/png" href="icons/icon-192.png">
-  <link rel="stylesheet" href="style.css?v=22">
+  <link rel="stylesheet" href="style.css?v=23">
 </head>
 <body>
   <!-- 로그인 -->
@@ -91,17 +91,26 @@
             <div id="companySuggest" class="suggest hidden"></div>
           </div>
 
-
           <div class="field">
-            <span>품목</span>
-            <select id="fItem" required></select>
-            <input type="text" id="fItemEtc" class="hidden" placeholder="품목을 직접 입력하세요" maxlength="50">
+            <span>입고처</span>
+            <div class="combo">
+              <input type="text" id="fSupplier" placeholder="입고처 검색 또는 입력 (선택)" autocomplete="off" autocorrect="off" spellcheck="false" maxlength="40">
+              <button type="button" id="supplierClear" class="combo-clear" aria-label="지우기">×</button>
+            </div>
+            <div id="supplierSuggest" class="suggest hidden"></div>
           </div>
 
-          <div class="field">
-            <span>색상</span>
-            <select id="fColor" required></select>
-            <input type="text" id="fColorEtc" class="hidden" placeholder="색상을 직접 입력하세요" maxlength="50">
+          <div class="field-row half">
+            <div class="field">
+              <span>품목</span>
+              <select id="fItem" required></select>
+              <input type="text" id="fItemEtc" class="hidden" placeholder="품목 입력" maxlength="50">
+            </div>
+            <div class="field">
+              <span>색상</span>
+              <select id="fColor" required></select>
+              <input type="text" id="fColorEtc" class="hidden" placeholder="색상 입력" maxlength="50">
+            </div>
           </div>
 
           <div class="field">
@@ -163,7 +172,7 @@
       <div class="table-wrap">
         <table class="order-table">
           <thead>
-            <tr><th>시간</th><th>상호</th><th>품목</th><th>색상</th><th>수량</th><th>비고</th><th>발주자</th></tr>
+            <tr><th>시간</th><th>상호</th><th>입고처</th><th>품목</th><th>색상</th><th>수량</th><th>비고</th><th>발주자</th></tr>
           </thead>
           <tbody id="calRows"></tbody>
         </table>
@@ -217,7 +226,7 @@
       <div class="table-wrap">
         <table class="order-table">
           <thead>
-            <tr><th>일자</th><th>품목</th><th>색상</th><th>수량</th><th>비고</th><th>발주자</th></tr>
+            <tr><th>일자</th><th>입고처</th><th>품목</th><th>색상</th><th>수량</th><th>비고</th><th>발주자</th></tr>
           </thead>
           <tbody id="orderRows"></tbody>
         </table>
@@ -246,12 +255,12 @@
   <div id="toast" class="toast hidden"></div>
   <div id="pdfStage" aria-hidden="true"></div>
 
-  <script src="data.js?v=22"></script>
+  <script src="data.js?v=23"></script>
   <script src="vendor/html2canvas.min.js" defer></script>
   <script src="vendor/jspdf.umd.min.js" defer></script>
-  <script src="vendor/supabase.min.js?v=22" defer></script>
-  <script src="config.js?v=22" defer></script>
-  <script src="cloud.js?v=22" defer></script>
-  <script src="app.js?v=22" defer></script>
+  <script src="vendor/supabase.min.js?v=23" defer></script>
+  <script src="config.js?v=23" defer></script>
+  <script src="cloud.js?v=23" defer></script>
+  <script src="app.js?v=23" defer></script>
 </body>
 </html>

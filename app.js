@@ -199,6 +199,7 @@
       <tr data-company="${c.id}" class="${isStruck(r) ? 'struck' : ''}">
         <td class="nowrap">${esc(rowTime(r) || '-')}</td>
         <td class="nowrap"><b>${esc(labelOf(c))}</b></td>
+        <td>${esc(r.supplier || '')}</td>
         <td>${esc(r.item)}</td>
         <td>${esc(r.color)}</td>
         <td class="nowrap">${esc(r.qty)} ${esc(r.unit)}</td>
@@ -246,31 +247,47 @@
   function fillCompanySelect(name) {
     if (name != null) $('fCompany').value = name;
   }
-  const norm = (t) => t.toLowerCase().replace(/[\s()㈜]/g, '').replace(/\(주\)/g, '');
-  function showSuggest() {
-    const q = norm($('fCompany').value.trim());
-    const names = companyNames();
-    const hits = q ? names.filter((n) => norm(n).includes(q)) : names;
-    const box = $('companySuggest');
-    const exact = names.some((n) => n === $('fCompany').value.trim());
-    box.innerHTML = hits.slice(0, 200).map((n) => `<button type="button" data-name="${esc(n)}">${esc(n)}</button>`).join('') +
-      (q && !exact ? `<div class="suggest-new">목록에 없으면 "${esc($('fCompany').value.trim())}" 그대로 새 상호로 들어가요</div>` : '');
-    box.classList.toggle('hidden', !box.innerHTML);
+  const norm = (t) => t.toLowerCase().replace(/\(주\)/g, '').replace(/[\s()㈜]/g, '');
+
+  // 검색해서 고르거나 직접 입력하는 칸 (상호, 입고처에 같이 써요)
+  function makeCombo(inputId, suggestId, clearId, getNames, newLabel) {
+    const input = $(inputId), box = $(suggestId);
+    const show = () => {
+      const text = input.value.trim();
+      const q = norm(text);
+      const names = getNames();
+      const hits = q ? names.filter((n) => norm(n).includes(q)) : names;
+      const exact = names.includes(text);
+      box.innerHTML = hits.slice(0, 200).map((n) => `<button type="button" data-name="${esc(n)}">${esc(n)}</button>`).join('') +
+        (q && !exact ? `<div class="suggest-new">목록에 없으면 "${esc(text)}" 그대로 ${newLabel}로 들어가요</div>` : '');
+      box.classList.toggle('hidden', !box.innerHTML);
+    };
+    const hide = () => box.classList.add('hidden');
+    input.addEventListener('input', show);
+    input.addEventListener('focus', show);
+    input.addEventListener('blur', () => setTimeout(hide, 150));
+    $(clearId).addEventListener('click', () => { input.value = ''; input.focus(); show(); });
+    // 목록을 누를 때 입력 칸 포커스가 빠지지 않게 해요
+    box.addEventListener('pointerdown', (e) => e.preventDefault());
+    box.addEventListener('click', (e) => {
+      const b = e.target.closest('button[data-name]');
+      if (!b) return;
+      input.value = b.dataset.name;
+      hide();
+      input.blur();
+    });
   }
-  function hideSuggest() { $('companySuggest').classList.add('hidden'); }
-  $('fCompany').addEventListener('input', showSuggest);
-  $('fCompany').addEventListener('focus', showSuggest);
-  $('fCompany').addEventListener('blur', () => setTimeout(hideSuggest, 150));
-  $('companyClear').addEventListener('click', () => { $('fCompany').value = ''; $('fCompany').focus(); showSuggest(); });
-  // 목록을 누를 때 입력 칸 포커스가 빠지지 않게 해요
-  $('companySuggest').addEventListener('pointerdown', (e) => e.preventDefault());
-  $('companySuggest').addEventListener('click', (e) => {
-    const b = e.target.closest('button[data-name]');
-    if (!b) return;
-    $('fCompany').value = b.dataset.name;
-    hideSuggest();
-    $('fCompany').blur();
-  });
+  makeCombo('fCompany', 'companySuggest', 'companyClear', companyNames, '새 상호');
+
+  // 입고처 후보: data.js의 입고처 목록 + 입력한 적 있는 입고처
+  function supplierNames() {
+    const preset = typeof SUPPLIERS !== 'undefined' ? SUPPLIERS : [];
+    const used = [];
+    db.companies.forEach((c) => c.rows.forEach((r) => { if (r.supplier) used.push(r.supplier); }));
+    const seen = new Set();
+    return [...preset, ...used].filter((n) => n && !seen.has(n) && seen.add(n));
+  }
+  makeCombo('fSupplier', 'supplierSuggest', 'supplierClear', supplierNames, '새 입고처');
 
   $('fNo').addEventListener('input', () => {
     const v = $('fNo').value.replace(/[^0-9]/g, '');
@@ -304,6 +321,7 @@
     $('orderRows').innerHTML = rows.map((r) => `
       <tr data-id="${r.id}" class="${r.id === editingRowId ? 'editing' : ''} ${isStruck(r) ? 'struck' : ''}">
         <td class="nowrap">${esc(formatDate(r.date))}${rowTime(r) ? ` <span class="time">${esc(rowTime(r))}</span>` : ''}</td>
+        <td>${esc(r.supplier || '')}</td>
         <td>${esc(r.item)}</td>
         <td>${esc(r.color)}</td>
         <td class="nowrap">${esc(r.qty)} ${esc(r.unit)}</td>
@@ -564,6 +582,7 @@
     const color = colorSel === ETC ? $('fColorEtc').value.trim() : colorSel;
     const qtyStr = $('fQty').value.trim();
     const memo = $('fMemo').value.slice(0, 200);
+    const supplier = $('fSupplier').value.trim();
 
     if (!editingRowId) {
       if (!$('fCompany').value.trim()) return showError('상호를 입력하세요');
@@ -579,7 +598,7 @@
     if (!color) return showError('색상을 직접 입력하세요');
     if (!/^\d+$/.test(qtyStr) || Number(qtyStr) <= 0) return showError('수량을 1 이상의 정수로 입력하세요');
     showError('');
-    return { date, orderer, item, color, qty: Number(qtyStr), unit, memo };
+    return { date, orderer, supplier, item, color, qty: Number(qtyStr), unit, memo };
   }
 
   // keepFields: 발주자/일자 등은 다음 입력을 위해 남겨둘지 여부
@@ -598,6 +617,7 @@
     if (full) $('fOrdererEtc').value = '';
     $('fItem').value = '';
     $('fItemEtc').value = '';
+    $('fSupplier').value = '';
     $('fColorEtc').value = '';
     updateColorOptions();
     $('fQty').value = '';
@@ -625,6 +645,7 @@
     const knownItem = Object.prototype.hasOwnProperty.call(ITEMS, r.item);
     $('fItem').value = knownItem ? r.item : ETC;
     $('fItemEtc').value = knownItem ? '' : r.item;
+    $('fSupplier').value = r.supplier || '';
     updateColorOptions();
     const knownColor = knownItem && ITEMS[r.item].includes(r.color);
     $('fColor').value = knownColor ? r.color : ETC;
@@ -658,7 +679,7 @@
     if (editingRowId) {
       const rowId = editingRowId;
       const r0 = current().rows.find((x) => x.id === rowId);
-      const same = ['date', 'orderer', 'item', 'color', 'qty', 'unit', 'memo'].every((k) => String(r0[k] ?? '') === String(data[k] ?? ''));
+      const same = ['date', 'orderer', 'supplier', 'item', 'color', 'qty', 'unit', 'memo'].every((k) => String(r0[k] ?? '') === String(data[k] ?? ''));
       if (same) return toast('바뀐 내용이 없어요');
       busy = true;
       const ok = await stillEditable(rowId).finally(() => { busy = false; });
@@ -722,12 +743,12 @@
           <div class="sub">${c.range ? `기간 ${esc(c.range)}<br>` : ''}발주 내역 ${activeCount(c.rows)}건<br>출력일 ${esc(shortDate(todayKST()))}</div>
         </div>
         <table class="pdf-table">
-          <colgroup><col style="width:13%"><col style="width:17%"><col style="width:14%"><col style="width:13%"><col style="width:31%"><col style="width:12%"></colgroup>
-          <thead><tr><th>일자</th><th>품목</th><th>색상</th><th>수량</th><th>비고</th><th>발주자</th></tr></thead>
+          <colgroup><col style="width:12%"><col style="width:14%"><col style="width:14%"><col style="width:12%"><col style="width:11%"><col style="width:26%"><col style="width:11%"></colgroup>
+          <thead><tr><th>일자</th><th>입고처</th><th>품목</th><th>색상</th><th>수량</th><th>비고</th><th>발주자</th></tr></thead>
           <tbody>${rows.map((r) => `
             <tr class="${isStruck(r) ? 'pdf-struck' : ''}">${[
               [esc(shortDate(r.date)), 'style="white-space:nowrap"'], // 출력물에는 시간 없이 일자만
-              [esc(r.item)], [esc(r.color)], [`${esc(r.qty)} ${esc(r.unit)}`],
+              [esc(r.supplier || '')], [esc(r.item)], [esc(r.color)], [`${esc(r.qty)} ${esc(r.unit)}`],
               [rowTag(r) + esc(r.memo), 'class="memo"'], [esc(r.orderer)],
             ].map(([html, attr]) => `<td ${attr || ''}>${html}${isStruck(r) ? '<i class="strike"></i>' : ''}</td>`).join('')}
             </tr>`).join('')}
@@ -872,6 +893,7 @@
   let lastLoad = 0;
 
   Cloud.setErrorHandler((e) => {
+    if (e && e.message === 'supplier-column-missing') return toast('입고처를 서버에 저장하려면 설정 SQL을 한 번 더 실행해야 해요 (나머지는 저장됐어요)');
     const auth = e && (e.status === 401 || /JWT|token/i.test(e.message || ''));
     toast(auth ? '로그인이 만료됐어요. 다시 로그인해 주세요' : '서버에 저장하지 못했어요. 인터넷 연결을 확인하세요 (잠시 뒤 자동으로 다시 저장해요)');
   });

@@ -19,6 +19,8 @@
   let getDb = () => ({ companies: [] });
   let failed = false;   // 마지막 저장이 실패해서 아직 서버에 못 보낸 변경이 있음
   let saveCount = 0;
+  let noSupplierCol = false;
+  const dropSupplier = ({ supplier, ...rest }) => rest;
 
   function getClient() {
     if (!client) {
@@ -35,13 +37,14 @@
     created_ms: c.createdAt || Date.now(), updated_ms: c.updatedAt || null,
   });
   const rowToDb = (r, companyId) => ({
-    id: r.id, company_id: companyId, date: r.date, orderer: r.orderer ?? null, item: r.item ?? null,
+    id: r.id, company_id: companyId, date: r.date, orderer: r.orderer ?? null, supplier: r.supplier ?? null, item: r.item ?? null,
     color: r.color ?? null, qty: r.qty ?? null, unit: r.unit ?? null, memo: r.memo ?? '',
     time: r.time ?? null, created_ms: r.createdAt ?? null, edit_of: r.editOf ?? null,
     replaced_by: r.replacedBy ?? null, status: r.status ?? null, changed_ms: r.changedAt ?? null,
   });
   function rowFromDb(x) {
     const r = { id: x.id, date: x.date, orderer: x.orderer, item: x.item, color: x.color, qty: x.qty, unit: x.unit, memo: x.memo || '' };
+    if (x.supplier) r.supplier = x.supplier;
     if (x.time) r.time = x.time;
     if (x.created_ms != null) r.createdAt = Number(x.created_ms);
     if (x.edit_of) r.editOf = x.edit_of;
@@ -123,7 +126,14 @@
     }
     for (let i = 0; i < rows.length; i += 500) {
       const part = rows.slice(i, i + 500);
-      const { error } = await sb.from('order_rows').upsert(part.map((x) => x[0]));
+      const payload = part.map((x) => x[0]);
+      let { error } = await sb.from('order_rows').upsert(noSupplierCol ? payload.map(dropSupplier) : payload);
+      // 서버 표에 아직 입고처 칸이 없으면(SQL 미실행) 입고처만 빼고 저장해요
+      if (error && !noSupplierCol && /supplier/i.test(error.message || '')) {
+        noSupplierCol = true;
+        onError({ message: 'supplier-column-missing' });
+        ({ error } = await sb.from('order_rows').upsert(payload.map(dropSupplier)));
+      }
       if (error) throw error;
       part.forEach(([rj, rs]) => snapRows.set(rj.id, rs));
     }

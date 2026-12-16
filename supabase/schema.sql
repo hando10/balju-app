@@ -20,6 +20,7 @@ create table if not exists public.order_rows (
   company_id  text not null references public.companies(id) on delete cascade,
   date        text not null,                 -- 일자 (YYYY-MM-DD)
   orderer     text,                          -- 발주자
+  supplier    text,                          -- 입고처
   item        text,                          -- 품목
   color       text,                          -- 색상
   qty         integer,                       -- 수량
@@ -51,3 +52,6 @@ create policy "직원만 발주 사용" on public.order_rows
 
 revoke all on public.companies, public.order_rows from anon;
 grant select, insert, update, delete on public.companies, public.order_rows to authenticated;
+
+-- 4) (추가) 입고처 칸
+alter table public.order_rows add column if not exists supplier text;
