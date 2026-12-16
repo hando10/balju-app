@@ -735,7 +735,57 @@
   });
 
   /* ---------- PDF 변환 ---------- */
+  /* ----- 카톡용 PNG -----
+   * 카톡 미리보기에서 바로 읽히도록 폭을 좁히고 글씨를 크게 해요.
+   * 모든 줄이 비어 있는 칸은 빼고, 모든 줄이 같은 값(일자·출고처·발주자)은 위쪽에 한 번만 써요.
+   */
+  function kakaoLayout(c) {
+    const all = c.rows;
+    const cols = [
+      { key: 'date', label: '일자', val: (r) => shortDate(r.date), hoist: true },
+      { key: 'supplier', label: '출고처', val: (r) => r.supplier || '', hoist: true },
+      { key: 'item', label: '품목', val: (r) => r.item || '' },
+      { key: 'color', label: '색상', val: (r) => r.color || '' },
+      { key: 'qty', label: '수량', val: (r) => `${r.qty} ${r.unit}`, cls: 'nowrap' },
+      { key: 'memo', label: '비고', val: (r) => r.memo || '', html: (r) => rowTag(r) + esc(r.memo || ''), cls: 'memo', keepIf: (r) => !!rowTag(r) },
+      { key: 'orderer', label: '발주자', val: (r) => r.orderer || '', hoist: true },
+    ];
+    const head = [];
+    const shown = cols.filter((col) => {
+      const vals = all.map(col.val);
+      const anyTag = col.keepIf && all.some(col.keepIf);
+      if (vals.every((v) => !v) && !anyTag) return false;           // 전부 비어 있으면 빼요
+      if (col.hoist && all.length > 0 && vals.every((v) => v === vals[0])) { // 전부 같으면 위로
+        head.push(`${col.label} ${vals[0]}`);
+        return false;
+      }
+      return true;
+    });
+    return { shown, head };
+  }
+
+  function kakaoPageHtml(c, rows, pageNo, pageCount) {
+    const { shown, head } = kakaoLayout(c);
+    return `
+      <div class="pdf-page kakao">
+        <div class="pdf-head">
+          <div class="pdf-title">${c.no ? `<div class="pdf-no">${esc(c.no)}</div>` : ''}<h1>${esc(c.name)}</h1></div>
+          <div class="kakao-info">${head.map((h) => `<span>${esc(h)}</span>`).join('')}<span>${activeCount(c.rows)}건</span></div>
+        </div>
+        <table class="pdf-table">
+          <thead><tr>${shown.map((col) => `<th>${col.label}</th>`).join('')}</tr></thead>
+          <tbody>${rows.map((r) => `
+            <tr class="${isStruck(r) ? 'pdf-struck' : ''}">${shown.map((col) =>
+              `<td class="${col.cls || ''}">${col.html ? col.html(r) : esc(col.val(r))}${isStruck(r) ? '<i class="strike"></i>' : ''}</td>`).join('')}
+            </tr>`).join('')}
+          </tbody>
+        </table>
+        ${pageCount > 1 ? `<div class="pdf-foot">${pageNo} / ${pageCount}</div>` : '<div class="pdf-foot"></div>'}
+      </div>`;
+  }
+
   function pageHtml(c, rows, pageNo, pageCount) {
+    if (c.mode === 'kakao') return kakaoPageHtml(c, rows, pageNo, pageCount);
     return `
       <div class="pdf-page">
         <div class="pdf-head">
@@ -764,7 +814,8 @@
     stage.innerHTML = pageHtml(c, c.rows, 1, 1);
     const page = stage.querySelector('.pdf-page');
     const table = stage.querySelector('.pdf-table');
-    const pageInner = 1123 - 56 * 2; // A4 한 장 높이 기준으로 나눠요
+    // PDF는 A4 한 장 높이, 카톡용 PNG는 휴대폰 화면 두 장 정도 높이로 나눠요
+    const pageInner = c.mode === 'kakao' ? 1500 - 60 : 1123 - 56 * 2;
     const headH = stage.querySelector('.pdf-head').offsetHeight + 18;
     const theadH = table.tHead.offsetHeight;
     const footH = stage.querySelector('.pdf-foot').offsetHeight + 4;
@@ -841,7 +892,8 @@
   }
 
   function exportPng() {
-    return runExport($('pngBtn'), 'PNG 만드는 중...', async (c) => {
+    return runExport($('pngBtn'), 'PNG 만드는 중...', async (c0) => {
+      const c = { ...c0, mode: 'kakao' };
       const canvases = await renderPageCanvases(c);
       const base = baseFileName(c);
       const files = [];
