@@ -758,7 +758,7 @@
       const anyTag = col.keepIf && all.some(col.keepIf);
       if (vals.every((v) => !v) && !anyTag) return false;           // 전부 비어 있으면 빼요
       if (col.hoist && all.length > 0 && vals.every((v) => v === vals[0])) { // 전부 같으면 위로
-        head.push(`${col.label} ${vals[0]}`);
+        head.push([col.label, vals[0]]);
         return false;
       }
       return true;
@@ -778,7 +778,7 @@
       <div class="pdf-page kakao ${c.tight ? 'tight' : ''} name-s${c.nameLevel || 0}">
         <div class="pdf-head">
           <div class="pdf-title">${c.no ? `<div class="pdf-no">${esc(c.no)}</div>` : ''}<h1>${esc(c.name)}</h1></div>
-          <div class="kakao-info">${head.map((h) => `<span>${esc(h)}</span>`).join('')}<span>${activeCount(c.rows)}건</span></div>
+          <div class="kakao-info">${head.map(([k, v]) => `<div><b>${esc(k)}</b><span>${esc(v)}</span></div>`).join('')}<div><b>건수</b><span>${activeCount(c.rows)}건</span></div></div>
         </div>
         <table class="pdf-table">
           <thead><tr>${shown.map((col) => `<th>${col.label}</th>`).join('')}</tr></thead>
