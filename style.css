@@ -111,7 +111,7 @@ body {
 .field { display: grid; gap: 6px; }
 .field > span { font-size: 14px; color: var(--sub); font-weight: 600; display: flex; justify-content: space-between; }
 .field em { font-style: normal; font-weight: 400; }
-input[type=text], input[type=number], input[type=date], select, textarea {
+input[type=text], input[type=number], input[type=date], input[type=email], input[type=password], select, textarea {
   width: 100%; font: inherit; font-size: 16px; /* 16px 이상이어야 아이폰에서 확대가 안 돼요 */
   padding: 12px 12px; border: 1px solid var(--line); border-radius: 10px;
   background: #fff; color: var(--text); min-height: 48px;
@@ -281,3 +281,15 @@ tr.struck td {
 .company-list .no { color: var(--primary); font-weight: 700; }
 /* PDF/PNG 위쪽 큰 번호 */
 .pdf-no { font-size: 64px; font-weight: 800; line-height: 1; margin-bottom: 6px; color: #111; }
+
+/* 로그인 / 불러오는 중 */
+.login-screen { align-items: center; justify-content: center; padding: 24px 16px calc(env(safe-area-inset-bottom) + 24px); }
+.login-box { width: 100%; max-width: 380px; text-align: center; }
+.login-logo { width: 64px; height: 64px; border-radius: 16px; }
+.login-box h1 { margin: 12px 0 4px; font-size: 24px; }
+.login-sub { margin: 0 0 20px; color: var(--sub); }
+.login-box .form { text-align: left; }
+.login-help { color: var(--sub); font-size: 13px; margin-top: 16px; }
+.loading-text { color: var(--sub); line-height: 1.6; margin-bottom: 16px; }
+.loading-logout { margin-top: 8px; background: transparent; color: var(--sub); }
+.text-btn { border: 0; background: transparent; color: var(--sub); font: inherit; font-size: 14px; font-weight: 600; padding: 8px 4px; cursor: pointer; }

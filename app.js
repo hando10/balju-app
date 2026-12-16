@@ -5,25 +5,13 @@
   const ETC = '기타';
 
   /* ---------- 저장소 ----------
-   * 지금은 이 기기(브라우저)에 저장해요.
-   * 나중에 여러 기기에서 같이 보려면 이 store 부분만 서버(Firebase 등)로 바꾸면 돼요.
+   * 데이터는 서버(Supabase)에 저장돼요. 저장/불러오기는 cloud.js가 맡아요.
+   * 예전에 이 기기에만 저장했던 데이터(balju-data-v1)는 로그인 후 서버로 옮길 수 있어요.
    */
-  const STORAGE_KEY = 'balju-data-v1';
-  const store = {
-    load() {
-      try {
-        const raw = localStorage.getItem(STORAGE_KEY);
-        const data = raw ? JSON.parse(raw) : null;
-        if (data && Array.isArray(data.companies)) return data;
-      } catch (e) { console.error(e); }
-      return { companies: [] };
-    },
-    save(data) {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
-    },
-  };
-
-  let db = store.load();
+  const OLD_KEY = 'balju-data-v1';
+  const MIGRATED_KEY = 'balju-data-v1-migrated';
+  let db = Cloud.loadCache();
+  Cloud.bind(() => db);
   let currentId = null;     // 지금 보고 있는 상호
   let editingRowId = null;  // 수정 중인 줄
   let unit = UNITS[0];
@@ -31,7 +19,7 @@
   const $ = (id) => document.getElementById(id);
   const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const persist = () => store.save(db);
+  const persist = () => { Cloud.save(); };
   const current = () => db.companies.find((c) => c.id === currentId);
 
   function todayKST() {
@@ -114,6 +102,7 @@
     } else {
       renderCompanies();
     }
+    if (name !== 'entry' && Date.now() - lastLoad > 3000) refresh(true);
     window.scrollTo(0, 0);
   }
 
@@ -131,6 +120,7 @@
     $('detailFormHost').appendChild($('orderForm'));
     clearRange();
     resetForm(false);
+    if (loggedIn && Date.now() - lastLoad > 3000) refresh(true);
     $('orderForm').classList.add('hidden');
     renderDetail();
     window.scrollTo(0, 0);
@@ -646,16 +636,24 @@
     loadRowIntoForm(r);
   });
 
-  $('orderForm').addEventListener('submit', (e) => {
+  let busy = false;
+  $('orderForm').addEventListener('submit', async (e) => {
     e.preventDefault();
+    if (busy) return;
     const data = readForm();
     if (!data) return;
     if (editingRowId) {
-      const c = current();
-      const idx = c.rows.findIndex((x) => x.id === editingRowId);
-      const r = c.rows[idx];
-      const same = ['date', 'orderer', 'item', 'color', 'qty', 'unit', 'memo'].every((k) => String(r[k] ?? '') === String(data[k] ?? ''));
+      const rowId = editingRowId;
+      const r0 = current().rows.find((x) => x.id === rowId);
+      const same = ['date', 'orderer', 'item', 'color', 'qty', 'unit', 'memo'].every((k) => String(r0[k] ?? '') === String(data[k] ?? ''));
       if (same) return toast('바뀐 내용이 없어요');
+      busy = true;
+      const ok = await stillEditable(rowId).finally(() => { busy = false; });
+      if (!ok) return;
+      const c = current();
+      const idx = c ? c.rows.findIndex((x) => x.id === rowId) : -1;
+      if (idx < 0) return;
+      const r = c.rows[idx];
       const now = Date.now();
       const newRow = { id: uid(), ...data, createdAt: now, editOf: r.id };
       r.status = 'edited';
@@ -690,8 +688,11 @@
   $('deleteRowBtn').addEventListener('click', async () => {
     const ok = await confirmBox('이 줄을 삭제할까요?', '줄은 남아 있고 빨간 줄이 그어져 삭제 표시가 돼요.\n되돌릴 수 없어요.', '삭제', 'danger');
     if (!ok) return;
+    const rowId = editingRowId;
+    if (!(await stillEditable(rowId))) return;
     const c = current();
-    const r = c.rows.find((x) => x.id === editingRowId);
+    const r = c && c.rows.find((x) => x.id === rowId);
+    if (!r) return;
     r.status = 'deleted';
     r.changedAt = Date.now();
     c.updatedAt = Date.now();
@@ -854,10 +855,170 @@
   $('exportBtn').addEventListener('click', exportPdf);
   $('pngBtn').addEventListener('click', exportPng);
 
+  /* ---------- 로그인 / 서버 동기화 ---------- */
+  let loggedIn = false;
+  let lastLoad = 0;
+
+  Cloud.setErrorHandler((e) => {
+    const auth = e && (e.status === 401 || /JWT|token/i.test(e.message || ''));
+    toast(auth ? '로그인이 만료됐어요. 다시 로그인해 주세요' : '서버에 저장하지 못했어요. 인터넷 연결을 확인하세요 (잠시 뒤 자동으로 다시 저장해요)');
+  });
+
+  function showLogin(msg) {
+    loggedIn = false;
+    hideAll();
+    $('tabBar').classList.add('hidden');
+    $('loading').classList.add('hidden');
+    $('login').classList.remove('hidden');
+    $('loginError').textContent = msg || '';
+    $('loginError').classList.toggle('hidden', !msg);
+  }
+
+  $('loginForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const email = $('loginEmail').value.trim();
+    const pw = $('loginPw').value;
+    if (!email || !pw) return showLoginError('이메일과 비밀번호를 입력하세요');
+    $('loginBtn').disabled = true;
+    $('loginBtn').textContent = '로그인 중...';
+    try {
+      await Cloud.signIn(email, pw);
+      $('loginPw').value = '';
+      await startApp();
+    } catch (err) {
+      console.error(err);
+      const m = (err && err.message) || '';
+      showLoginError(/invalid login|credentials/i.test(m) ? '이메일 또는 비밀번호가 맞지 않아요'
+        : /email not confirmed/i.test(m) ? '아직 확인되지 않은 계정이에요. 관리자에게 문의하세요'
+        : /fetch|network/i.test(m) ? '인터넷 연결을 확인하세요' : '로그인하지 못했어요: ' + m);
+    } finally {
+      $('loginBtn').disabled = false;
+      $('loginBtn').textContent = '로그인';
+    }
+  });
+  function showLoginError(msg) {
+    $('loginError').textContent = msg;
+    $('loginError').classList.remove('hidden');
+  }
+
+  $('logoutBtn').addEventListener('click', async () => {
+    const ok = await confirmBox('로그아웃할까요?', '다시 쓰려면 이메일과 비밀번호로 로그인해야 해요.', '로그아웃', 'danger');
+    if (!ok) return;
+    if (Cloud.hasPending()) await Cloud.waitIdle();
+    await Cloud.signOut();
+    db = { companies: [] };
+    showLogin();
+  });
+
+  // 서버의 최신 데이터를 받아 지금 화면을 다시 그려요
+  async function refresh(quiet) {
+    if (!loggedIn) return;
+    try {
+      db = await Cloud.load();
+      lastLoad = Date.now();
+    } catch (e) {
+      console.error(e);
+      if (!quiet) toast('서버에서 최신 내역을 받아오지 못했어요');
+      return false;
+    }
+    if (!$('detail').classList.contains('hidden')) {
+      if (current()) { if (!editingRowId) renderDetail(); } else showTab('companies');
+    } else if (!$('companies').classList.contains('hidden')) renderCompanies();
+    else if (!$('calendar').classList.contains('hidden')) renderCalendar();
+    else if (!$('entry').classList.contains('hidden')) fillCompanySelect();
+    return true;
+  }
+
+  async function startApp() {
+    loggedIn = true;
+    $('login').classList.add('hidden');
+    $('loading').classList.remove('hidden');
+    $('loadingText').textContent = '발주 내역을 불러오는 중...';
+    $('loadingRetry').classList.add('hidden');
+    try {
+      db = await Cloud.load();
+      lastLoad = Date.now();
+    } catch (e) {
+      console.error(e);
+      const m = (e && e.message) || '';
+      $('loadingText').textContent = /relation|does not exist|schema cache/i.test(m)
+        ? '서버에 발주 표가 아직 없어요. 설정 안내의 SQL을 먼저 실행해 주세요.'
+        : '서버에서 내역을 불러오지 못했어요. 인터넷 연결을 확인하세요.';
+      $('loadingRetry').classList.remove('hidden');
+      return;
+    }
+    $('loading').classList.add('hidden');
+    resetForm(true);
+    showTab('entry');
+    offerMigration();
+  }
+  $('loadingRetry').addEventListener('click', startApp);
+  $('loadingLogout').addEventListener('click', async () => { await Cloud.signOut(); showLogin(); });
+
+  // 앱으로 다시 돌아오면 다른 직원이 넣은 내역을 받아와요
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && loggedIn && Date.now() - lastLoad > 3000) refresh(true);
+  });
+  // 화면을 보고 있는 동안 1분마다 최신 내역을 받아와요 (입력·수정 중에는 쉬어요)
+  setInterval(() => {
+    if (loggedIn && document.visibilityState === 'visible' && !editingRowId && Date.now() - lastLoad > 55000) refresh(true);
+  }, 60000);
+
+  // 수정/삭제 전에 다른 직원이 이미 바꾼 줄인지 확인해요
+  async function stillEditable(id) {
+    try {
+      const st = await Cloud.rowStatus(id);
+      if (st === 'active') return true;
+      toast(st === 'missing' ? '이 줄이 서버에 없어요. 최신 내역으로 새로고침할게요' : '다른 직원이 먼저 이 줄을 수정하거나 삭제했어요. 최신 내역으로 새로고침할게요');
+    } catch (e) {
+      console.error(e);
+      toast('서버에 연결하지 못했어요. 인터넷 연결을 확인하세요');
+      return false;
+    }
+    closeDetailEdit();
+    await refresh(true);
+    return false;
+  }
+  window.addEventListener('online', () => { if (loggedIn) Cloud.save(); });
+
+  // 예전에 이 기기에만 저장한 내역을 서버로 옮겨요
+  async function offerMigration() {
+    if (localStorage.getItem(MIGRATED_KEY)) return;
+    let old;
+    try { old = JSON.parse(localStorage.getItem(OLD_KEY) || 'null'); } catch (e) { old = null; }
+    if (!old || !Array.isArray(old.companies)) return;
+    const count = old.companies.reduce((n, c) => n + (c.rows ? c.rows.length : 0), 0);
+    if (!count) return;
+    const go = await modal({
+      title: '이 기기의 발주 내역 옮기기',
+      text: `서버로 바꾸기 전에 이 기기에 저장한 발주 내역이 ${old.companies.length}개 상호, ${count}줄 있어요.\n서버로 옮겨서 다른 직원도 볼 수 있게 할까요?`,
+      vertical: true,
+      buttons: [
+        { label: '서버로 옮기기', cls: 'primary', value: 'yes' },
+        { label: '나중에', value: 'later' },
+        { label: '옮기지 않기', value: 'no' },
+      ],
+    });
+    if (go === 'no') { localStorage.setItem(MIGRATED_KEY, 'skipped'); return; }
+    if (go !== 'yes') return;
+    const have = new Set(db.companies.map((c) => c.id));
+    old.companies.forEach((c) => {
+      if (have.has(c.id)) return; // 이미 옮긴 상호는 건너뛰어요
+      db.companies.push({ ...c, rows: Array.isArray(c.rows) ? c.rows : [] });
+    });
+    await Cloud.save();
+    if (Cloud.hasPending()) return toast('옮기는 중 문제가 생겼어요. 인터넷 연결을 확인하고 앱을 다시 열어주세요');
+    localStorage.setItem(MIGRATED_KEY, new Date().toISOString());
+    await refresh(true);
+    toast(`${count}줄을 서버로 옮겼어요`);
+  }
+
   /* ---------- 시작 ---------- */
   setupStaticOptions();
-  resetForm(true);
-  showTab('entry');
+  hideAll();
+  $('tabBar').classList.add('hidden');
+  Cloud.onSignedOut(() => { if (loggedIn) showLogin('로그인이 만료됐어요. 다시 로그인해 주세요'); });
+  Cloud.session().then((sess) => (sess ? startApp() : showLogin())).catch(() => showLogin());
 
   if ('serviceWorker' in navigator && location.protocol === 'https:') {
     navigator.serviceWorker.register('sw.js').catch(() => {});

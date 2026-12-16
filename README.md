@@ -28,10 +28,19 @@
 - [x] **수정 이력 남기기**: 내역을 수정하면 원래 줄은 지우지 않고 줄 전체에 빨간 취소선을 긋고, 바로 아래 줄에 수정된 값이 새로 추가돼요. 삭제한 줄도 빨간 취소선과 '삭제' 표시로 남아요.
 
 
+## 서버(Supabase) 설정
+1. Supabase 대시보드 → **SQL Editor** → 새 쿼리에 `supabase/schema.sql` 내용을 붙여넣고 **Run**
+2. **Authentication → Sign In / Providers**에서 "Allow new users to sign up"을 꺼서 아무나 가입하지 못하게 하기
+3. **Authentication → Users → Add user → Create new user**로 직원 이메일과 비밀번호를 만들기 ("Auto Confirm User" 체크)
+- 서버 주소와 공개용 열쇠는 `config.js`에 있어요. service_role 키나 DB 비밀번호는 절대 코드에 넣지 마세요.
+
 ## 파일 구성
 - `index.html` 화면 구조
 - `style.css` 디자인 (색상, 글씨 크기 등)
 - `app.js` 동작
 - `data.js` 발주자/품목/색상 목록
+- `config.js` 서버 주소와 공개용 열쇠
+- `cloud.js` 서버 저장/불러오기
+- `supabase/schema.sql` 서버 표와 보안 규칙
 - `manifest.json`, `sw.js`, `icons/` 홈 화면 설치용
-- `vendor/` PDF 만들기 도구
+- `vendor/` PDF 만들기, 서버 연결 도구

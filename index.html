@@ -12,9 +12,40 @@
   <link rel="manifest" href="manifest.json">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <link rel="icon" type="image/png" href="icons/icon-192.png">
-  <link rel="stylesheet" href="style.css?v=18">
+  <link rel="stylesheet" href="style.css?v=19">
 </head>
 <body>
+  <!-- 로그인 -->
+  <section id="login" class="screen login-screen hidden">
+    <div class="login-box">
+      <img src="icons/icon-192.png" alt="" class="login-logo">
+      <h1>발주 관리</h1>
+      <p class="login-sub">직원 계정으로 로그인하세요</p>
+      <form id="loginForm" class="card form" autocomplete="on" novalidate>
+        <label class="field">
+          <span>이메일</span>
+          <input type="email" id="loginEmail" autocomplete="username" inputmode="email" autocapitalize="off" placeholder="name@example.com">
+        </label>
+        <label class="field">
+          <span>비밀번호</span>
+          <input type="password" id="loginPw" autocomplete="current-password" placeholder="비밀번호">
+        </label>
+        <p id="loginError" class="form-error hidden"></p>
+        <button type="submit" id="loginBtn" class="btn primary full big">로그인</button>
+      </form>
+      <p class="login-help">계정이 없으면 관리자에게 요청하세요.</p>
+    </div>
+  </section>
+
+  <!-- 불러오는 중 -->
+  <section id="loading" class="screen login-screen">
+    <div class="login-box">
+      <p id="loadingText" class="loading-text">불러오는 중...</p>
+      <button type="button" id="loadingRetry" class="btn primary full hidden">다시 시도</button>
+      <button type="button" id="loadingLogout" class="btn full loading-logout">로그아웃</button>
+    </div>
+  </section>
+
   <!-- 첫 화면: 새 발주 입력 -->
   <section id="entry" class="screen tab-screen">
     <header class="topbar">
@@ -102,6 +133,7 @@
   <section id="companies" class="screen tab-screen hidden">
     <header class="topbar">
       <h1>상호 목록</h1>
+      <button type="button" id="logoutBtn" class="text-btn">로그아웃</button>
     </header>
     <main class="content">
       <ul id="companyList" class="company-list"></ul>
@@ -211,9 +243,12 @@
   <div id="toast" class="toast hidden"></div>
   <div id="pdfStage" aria-hidden="true"></div>
 
-  <script src="data.js?v=18"></script>
+  <script src="data.js?v=19"></script>
   <script src="vendor/html2canvas.min.js" defer></script>
   <script src="vendor/jspdf.umd.min.js" defer></script>
-  <script src="app.js?v=18" defer></script>
+  <script src="vendor/supabase.min.js?v=19" defer></script>
+  <script src="config.js?v=19" defer></script>
+  <script src="cloud.js?v=19" defer></script>
+  <script src="app.js?v=19" defer></script>
 </body>
 </html>
