@@ -79,4 +79,4 @@ const SUPPLIERS = [
 ];
 
 // 수량 단위
-const UNITS = ['야드', '절']; // 첫 번째가 기본으로 선택돼요
+const UNITS = ['Y', '절']; // 첫 번째가 기본으로 선택돼요

@@ -20,6 +20,8 @@
   const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const persist = () => { Cloud.save(); };
+  // 예전에 "야드"로 저장된 내역도 "Y"로 보여줘요
+  const unitLabel = (u) => (u === '야드' ? 'Y' : (u || ''));
   const current = () => db.companies.find((c) => c.id === currentId);
 
   function todayKST() {
@@ -202,7 +204,7 @@
         <td>${esc(r.supplier || '')}</td>
         <td>${esc(r.item)}</td>
         <td>${esc(r.color)}</td>
-        <td class="nowrap">${esc(r.qty)} ${esc(r.unit)}</td>
+        <td class="nowrap">${esc(r.qty)} ${esc(unitLabel(r.unit))}</td>
         <td class="memo">${rowTag(r)}${esc(r.memo)}</td>
         <td class="nowrap">${esc(r.orderer)}</td>
       </tr>`).join('');
@@ -324,7 +326,7 @@
         <td>${esc(r.supplier || '')}</td>
         <td>${esc(r.item)}</td>
         <td>${esc(r.color)}</td>
-        <td class="nowrap">${esc(r.qty)} ${esc(r.unit)}</td>
+        <td class="nowrap">${esc(r.qty)} ${esc(unitLabel(r.unit))}</td>
         <td class="memo">${rowTag(r)}${esc(r.memo)}</td>
         <td class="nowrap">${esc(r.orderer)}</td>
       </tr>`).join('');
@@ -652,7 +654,7 @@
     $('fColorEtc').value = knownColor ? '' : r.color;
     toggleEtc();
     $('fQty').value = r.qty;
-    setUnit(UNITS.includes(r.unit) ? r.unit : UNITS[0]);
+    setUnit(UNITS.includes(unitLabel(r.unit)) ? unitLabel(r.unit) : UNITS[0]);
     $('fMemo').value = r.memo || '';
     $('memoCount').textContent = `${(r.memo || '').length}/200`;
     showError('');
@@ -679,7 +681,8 @@
     if (editingRowId) {
       const rowId = editingRowId;
       const r0 = current().rows.find((x) => x.id === rowId);
-      const same = ['date', 'orderer', 'supplier', 'item', 'color', 'qty', 'unit', 'memo'].every((k) => String(r0[k] ?? '') === String(data[k] ?? ''));
+      const same = ['date', 'orderer', 'supplier', 'item', 'color', 'qty', 'unit', 'memo'].every((k) =>
+        (k === 'unit' ? unitLabel(r0.unit) === data.unit : String(r0[k] ?? '') === String(data[k] ?? '')));
       if (same) return toast('바뀐 내용이 없어요');
       busy = true;
       const ok = await stillEditable(rowId).finally(() => { busy = false; });
@@ -746,7 +749,7 @@
       { key: 'supplier', label: '출고처', val: (r) => r.supplier || '', hoist: true, cls: 'wrap' },
       { key: 'item', label: '품목', val: (r) => r.item || '' },
       { key: 'color', label: '색상', val: (r) => r.color || '' },
-      { key: 'qty', label: '수량', val: (r) => `${r.qty} ${r.unit}`, cls: 'nowrap' },
+      { key: 'qty', label: '수량', val: (r) => `${r.qty} ${unitLabel(r.unit)}`, cls: 'nowrap' },
       { key: 'orderer', label: '발주자', val: (r) => r.orderer || '', hoist: true },
     ];
     const head = [];
@@ -803,7 +806,7 @@
           <tbody>${rows.map((r) => `
             <tr class="${isStruck(r) ? 'pdf-struck' : ''}">${[
               [esc(shortDate(r.date)), 'style="white-space:nowrap"'], // 출력물에는 시간 없이 일자만
-              [esc(r.supplier || '')], [esc(r.item)], [esc(r.color)], [`${esc(r.qty)} ${esc(r.unit)}`],
+              [esc(r.supplier || '')], [esc(r.item)], [esc(r.color)], [`${esc(r.qty)} ${esc(unitLabel(r.unit))}`],
               [rowTag(r) + esc(r.memo), 'class="memo"'], [esc(r.orderer)],
             ].map(([html, attr]) => `<td ${attr || ''}>${html}${isStruck(r) ? '<i class="strike"></i>' : ''}</td>`).join('')}
             </tr>`).join('')}
