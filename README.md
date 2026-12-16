@@ -31,7 +31,7 @@
 ## 서버(Supabase) 설정
 1. Supabase 대시보드 → **SQL Editor** → 새 쿼리에 `supabase/schema.sql` 내용을 붙여넣고 **Run**
 2. **Authentication → Sign In / Providers**에서 "Allow new users to sign up"을 꺼서 아무나 가입하지 못하게 하기
-3. **Authentication → Users → Add user → Create new user**로 직원 이메일과 비밀번호를 만들기 ("Auto Confirm User" 체크)
+3. **Authentication → Users → Add user → Create new user**로 직원 계정 만들기. Email 칸에는 `아이디@balju.app`(예: `jiho@balju.app`)을 넣고 비밀번호를 정한 뒤 "Auto Confirm User" 체크. 직원은 앱에서 아이디(`jiho`)만 입력하면 돼요.
 - 서버 주소와 공개용 열쇠는 `config.js`에 있어요. service_role 키나 DB 비밀번호는 절대 코드에 넣지 마세요.
 
 ## 파일 구성

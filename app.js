@@ -876,9 +876,11 @@
 
   $('loginForm').addEventListener('submit', async (e) => {
     e.preventDefault();
-    const email = $('loginEmail').value.trim();
+    // 아이디만 쓰면 뒤에 @balju.app 을 붙여서 로그인해요 (이메일을 그대로 써도 돼요)
+    const id = $('loginEmail').value.trim().toLowerCase();
+    const email = id.includes('@') ? id : `${id}@${LOGIN_DOMAIN}`;
     const pw = $('loginPw').value;
-    if (!email || !pw) return showLoginError('이메일과 비밀번호를 입력하세요');
+    if (!id || !pw) return showLoginError('아이디와 비밀번호를 입력하세요');
     $('loginBtn').disabled = true;
     $('loginBtn').textContent = '로그인 중...';
     try {
@@ -888,7 +890,7 @@
     } catch (err) {
       console.error(err);
       const m = (err && err.message) || '';
-      showLoginError(/invalid login|credentials/i.test(m) ? '이메일 또는 비밀번호가 맞지 않아요'
+      showLoginError(/invalid login|credentials/i.test(m) ? '아이디 또는 비밀번호가 맞지 않아요'
         : /email not confirmed/i.test(m) ? '아직 확인되지 않은 계정이에요. 관리자에게 문의하세요'
         : /fetch|network/i.test(m) ? '인터넷 연결을 확인하세요' : '로그인하지 못했어요: ' + m);
     } finally {
@@ -902,7 +904,7 @@
   }
 
   $('logoutBtn').addEventListener('click', async () => {
-    const ok = await confirmBox('로그아웃할까요?', '다시 쓰려면 이메일과 비밀번호로 로그인해야 해요.', '로그아웃', 'danger');
+    const ok = await confirmBox('로그아웃할까요?', '다시 쓰려면 아이디와 비밀번호로 로그인해야 해요.', '로그아웃', 'danger');
     if (!ok) return;
     if (Cloud.hasPending()) await Cloud.waitIdle();
     await Cloud.signOut();

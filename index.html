@@ -12,7 +12,7 @@
   <link rel="manifest" href="manifest.json">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <link rel="icon" type="image/png" href="icons/icon-192.png">
-  <link rel="stylesheet" href="style.css?v=19">
+  <link rel="stylesheet" href="style.css?v=20">
 </head>
 <body>
   <!-- 로그인 -->
@@ -23,8 +23,8 @@
       <p class="login-sub">직원 계정으로 로그인하세요</p>
       <form id="loginForm" class="card form" autocomplete="on" novalidate>
         <label class="field">
-          <span>이메일</span>
-          <input type="email" id="loginEmail" autocomplete="username" inputmode="email" autocapitalize="off" placeholder="name@example.com">
+          <span>아이디</span>
+          <input type="text" id="loginEmail" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="아이디">
         </label>
         <label class="field">
           <span>비밀번호</span>
@@ -243,12 +243,12 @@
   <div id="toast" class="toast hidden"></div>
   <div id="pdfStage" aria-hidden="true"></div>
 
-  <script src="data.js?v=19"></script>
+  <script src="data.js?v=20"></script>
   <script src="vendor/html2canvas.min.js" defer></script>
   <script src="vendor/jspdf.umd.min.js" defer></script>
-  <script src="vendor/supabase.min.js?v=19" defer></script>
-  <script src="config.js?v=19" defer></script>
-  <script src="cloud.js?v=19" defer></script>
-  <script src="app.js?v=19" defer></script>
+  <script src="vendor/supabase.min.js?v=20" defer></script>
+  <script src="config.js?v=20" defer></script>
+  <script src="cloud.js?v=20" defer></script>
+  <script src="app.js?v=20" defer></script>
 </body>
 </html>

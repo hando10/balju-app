@@ -8,3 +8,7 @@
  */
 const SUPABASE_URL = 'https://khmrwpripttiwckwlhve.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_acuNz_hpDtKRC5-OZgaG7Q_yfUb-Z3-';
+
+// 로그인 아이디 뒤에 자동으로 붙는 주소예요.
+// 예: 아이디 jiho → Supabase에는 jiho@balju.app 으로 계정을 만들어요.
+const LOGIN_DOMAIN = 'balju.app';
